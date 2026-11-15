@@ -1,3 +1,11 @@
+Note (15 Nov 2026): this repo contains the standalone validation builds used
+while developing the phone-side DeltaChat bot runtime. The runtime later moved
+into [tindak](https://github.com/irvan-putra/tindak) as tindak's embedded bot -
+see tindak for the current source and releases. The text below describes these
+validation builds as they were.
+
+---
+
 # tindak bot validation (scratch 0.3, r12)
 
 scratch 0.3 keeps the 0.2 OFFLINE probe and adds a LIVE mode: the v6.1
