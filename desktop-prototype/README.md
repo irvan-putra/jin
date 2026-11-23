@@ -1,5 +1,11 @@
 # webxdc storage bridge bot + storage adapter #1 (libSQL/Turso)
 
+> Naming note (2026-11-23): the 12 Nov 2026 product names below are
+> retired - tindak, tindak and tindak are one app family now called tindak
+> (github.com/irvan-putra/tindak), and tindak-bot-validation was this
+> repo's scratch predecessor (now jin). Dated verification records keep
+> their original names.
+
 Product names (user-chosen, 12 Nov 2026): tindak = the Instinct hosted page,
 tindak = the Android APK with widget, tindak = the webxdc DeltaChat mini-app.
 This bot bridges tindak (and any webxdc app) to durable storage.

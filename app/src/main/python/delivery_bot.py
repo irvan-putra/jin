@@ -1,4 +1,4 @@
-"""Latest-version delivery + bot-synced continuity for tindak (PixelSocial pattern).
+"""Latest-version delivery + bot-synced continuity for tindak's webxdc app (PixelSocial pattern).
 
 Delivery: the owner DMs the bot a new .xdc; the bot sends it into granted
 chat(s). The new version appears in Delta Chat - no download, no manual

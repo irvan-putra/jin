@@ -57,7 +57,7 @@ tindak", which pauses the live bot and writes ONE encrypted `.dcmig` bundle
 ## Related projects
 
 - [tindak](https://github.com/irvan-putra/tindak) embeds this same bot
-  runtime inside tindak, alongside the todo lists it serves. jin is the
+  runtime, alongside the todo lists it serves. jin is the
   standalone runner.
 
 ## Build
