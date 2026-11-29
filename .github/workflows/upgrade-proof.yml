@@ -1,0 +1,55 @@
+name: jin upgrade proof (emulator)
+# WRITTEN, NOT RUN until a run prints PASS. First-launch data only; emulator, not a real device.
+
+# Manual only. Downloads two PUBLISHED, signed release APKs (never a rebuild), checks each against
+# GitHub's asset digest and the same signer, installs the old one, launches it so it writes its first-run data, installs the new
+# one over it and checks that data survived (first-launch data only). Emulator result, not a real-device result.
+# Keep the previous release until the next one has passed this proof.
+on:
+  workflow_dispatch:
+    inputs:
+      old_tag:
+        description: "Tag of the previous release (must still have its APK)."
+        required: true
+      new_tag:
+        description: "Tag of the new release."
+        required: true
+      rehearsal:
+        description: "Same-version rehearsal of the script only. Never counts as an upgrade proof."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OLD_TAG: ${{ inputs.old_tag }}
+          NEW_TAG: ${{ inputs.new_tag }}
+          REHEARSAL: ${{ inputs.rehearsal }}
+          GH_TOKEN: ${{ github.token }}
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash ci/upgrade_proof.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jin-upgrade-proof
+          path: ci/shots/*
+          if-no-files-found: warn
+          retention-days: 7
