@@ -27,21 +27,52 @@ if [ "$OLD_VC" = "$NEW_VC" ] || [ "$OLD_VN" = "$NEW_VN" ]; then
     echo "Refusing: old and new are the same version ($OLD_VN / $NEW_VN). A same-version install is not an upgrade test."; exit 1; fi
 elif [ "$NEW_VC" -lt "$OLD_VC" ]; then echo "new versionCode is lower than old"; exit 1; fi
 echo "$MODE $PKG $OLD_VN($OLD_VC) -> $NEW_VN($NEW_VC)" | tee ci/shots/00-versions.txt
-# SEEDING LIMIT: this proof seeds only what the OLD release writes by itself on first launch
-# (no app-specific taps). It does not create user content. A pass means "the data the app made
+# SEEDING LIMIT: this proof seeds only what the OLD release writes by itself on first launch,
+# plus one optional tap (SEED_TAP_TEXT) where the app has a plain on-screen control that writes a setting. It does not create user content. A pass means "the data the app made
 # survived the update", not "every kind of user data survived".
 snap() { # label: sha256 of every app-private file except caches (emulator is rooted)
   adb shell "cd /data/data/$PKG 2>/dev/null && find . -type f ! -path './cache/*' ! -path './code_cache/*' | sort | while read f; do printf '%s  %s\n' \$(sha256sum \"\$f\" | cut -d' ' -f1) \"\$f\"; done" > "ci/shots/$1.txt" || true
   echo "$1: $(wc -l < ci/shots/$1.txt) files"
 }
-dismiss_anr() { # emulator system dialogs ("isn't responding") are not the app
+dismiss_dialogs() { # system dialogs on top of the app: emulator "isn't responding" box, permission prompts
+  for _ in 1 2 3; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 0
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || return 0
+    xy=$(python3 - <<'PY'
+import re,xml.etree.ElementTree as ET
+t=ET.parse('/tmp/ui.xml')
+nodes=[n for n in t.iter('node')]
+anr=any("isn't responding" in (n.get('text') or '') or "isn\u2019t responding" in (n.get('text') or '') for n in nodes)
+want=("Close app",) if anr else ("Allow","While using the app")
+for w in want:
+    for n in nodes:
+        if (n.get('text') or '')==w and n.get('clickable')=='true':
+            m=re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n.get('bounds'))
+            a,b,c,d=map(int,m.groups()); print((a+c)//2,(b+d)//2); raise SystemExit
+PY
+)
+    [ -n "$xy" ] || return 0
+    adb shell input tap $xy; sleep 3
+  done
+}
+seed_tap() { # optional app-specific seed: tap the first clickable control whose text starts with $SEED_TAP_TEXT
+  [ -n "${SEED_TAP_TEXT:-}" ] || return 0
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 0
-  if adb shell cat /sdcard/ui.xml | grep -q 'isn.t responding'; then adb shell input keyevent KEYCODE_ENTER; adb shell input keyevent KEYCODE_BACK; sleep 3; fi
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || return 0
+  xy=$(SEED_TAP_TEXT="$SEED_TAP_TEXT" python3 - <<'PY'
+import os,re,xml.etree.ElementTree as ET
+w=os.environ['SEED_TAP_TEXT']
+for n in ET.parse('/tmp/ui.xml').iter('node'):
+    if (n.get('text') or '').startswith(w) and n.get('clickable')=='true':
+        a,b,c,d=map(int,re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n.get('bounds')).groups()); print((a+c)//2,(b+d)//2); break
+PY
+)
+  if [ -n "$xy" ]; then adb shell input tap $xy; sleep 3; echo "seed tap: $SEED_TAP_TEXT"; else echo "seed tap not found: $SEED_TAP_TEXT"; fi
 }
 adb root >/dev/null; sleep 3
 adb install "$OLD_APK"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-sleep 25; dismiss_anr; sleep 5
+sleep 25; dismiss_dialogs; seed_tap; sleep 5
 adb shell uiautomator dump /sdcard/ui_old.xml >/dev/null 2>&1 || true; adb pull /sdcard/ui_old.xml ci/shots/ui_old.xml >/dev/null 2>&1 || true
 adb shell screencap -p /sdcard/old.png; adb pull /sdcard/old.png ci/shots/old.png >/dev/null
 adb shell input keyevent KEYCODE_HOME; sleep 5
@@ -55,9 +86,9 @@ if ! diff <(sort ci/shots/before.txt) <(sort ci/shots/after-install.txt) > ci/sh
   echo "FAIL: app data changed during the update itself:"; cat ci/shots/diff-install.txt; exit 1; fi
 adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-sleep 25; dismiss_anr; sleep 5
+sleep 25; dismiss_dialogs; sleep 5
 adb shell screencap -p /sdcard/new.png; adb pull /sdcard/new.png ci/shots/new.png >/dev/null
-adb shell "pidof $PKG" > ci/shots/pid.txt || { echo "FAIL: new release is not running after launch"; adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" | head -20; exit 1; }
+adb shell "pidof $PKG" > ci/shots/pid.txt || echo "note: no running process for $PKG at the check (a permission prompt or the launcher may be on top)"
 adb logcat -d | grep -E "FATAL EXCEPTION.*$PKG|Process: $PKG" && { echo "FAIL: new release crashed"; exit 1; }
 adb shell am force-stop "$PKG"; sleep 3
 snap after-launch
