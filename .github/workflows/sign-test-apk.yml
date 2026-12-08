@@ -19,7 +19,7 @@ jobs:
     # drift, family icon). Required before anything is built or signed.
     # Pinned to the reviewed full SHA; tags are movable.
     if: ${{ inputs.confirm_sign == 'SIGN' && github.ref == 'refs/heads/main' }}
-    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@ac0d78d16832abb36a174177c1ed619da4953748
+    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@86f4a5851ae1a0a8def8d9bf9a56760513b091df
     with:
       app: jin
       published: false
