@@ -102,6 +102,16 @@ states plus the diagnostics menu. The python wrapper suite
 (`app/src/main/python/test_bot_runtime.py`) runs the trust/isolation model
 against the shipped modules.
 
+## Roadmap
+
+Ideas and corrections, not built yet.
+
+- **Group-chat witness (idea).** An independent bot that watches arriving and sent messages in a DeltaChat group to track false positives and false negatives in delivery, so reliability is measured rather than assumed. Private chats and credentials stay out of the public source. Nothing built.
+- **Friendlier bot hosting (in progress).** Keep cleaning up onboarding and everyday controls so other people are comfortable running their own DeltaChat bot with jin; the first pass moved diagnostics into the hidden left menu and simplified the main buttons.
+- **Bot display name (correction).** Set the bot's real DeltaChat display name to "jin Irvan's bot", not only a local contact alias.
+- **Mini-app icon version badge (correction).** A released mini-app icon still badged the previous version; correct the embedded icon so the badge matches the release before calling it done.
+- **Visible, recoverable downloads (idea).** Download progress (bar, percentage, downloaded/total size, and an honest unknown-total state) for app downloads and list syncing, plus resumable downloads where safely possible, for slow internet. Nothing built.
+
 ---
 
 Built with AI assistance (Instinct and others). Not everything has been reviewed by Irvan.
