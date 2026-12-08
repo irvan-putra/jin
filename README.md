@@ -13,7 +13,8 @@ list. There is no owner identity and no chat-side management; all management
 is app-side.
 
 Web page: <https://vanipy.com/jin/> explains jin, shows install steps and
-links the APK. It also has a separate throwaway **Jin demo (public)** contact
+links the APK. Updates are manual: install the latest APK over the existing
+app; there is no in-app updater. It also has a separate throwaway **Jin demo (public)** contact
 QR: replies take **1-2 days**, sometimes longer, and it is **not private**.
 Ordinary text is echoed back; list commands are available too. The free demo
 runs once daily in GitHub Actions, not continuously, and does not host the
@@ -75,10 +76,6 @@ The public demo uses free daily scheduled jobs, not paid always-on hosting.
 The full hosted service remains a separate option, with no new hosting approved.
 From-scratch redeploy, restart, state checks and teardown: [server/DEPLOY.md](server/DEPLOY.md).
 
-## Roadmap ideas
-
-- **Bot-running pill (idea).** The bot already runs as a foreground service with a permanent notification. On Android 16, promote it to a Live Update: the bot's state (serving N chats, or paused) as the status-bar chip, with one Stop action. It shows only while the bot is actually running and clears on a real stop. Below Android 16 it degrades to the normal ongoing notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built.
-
 ## Related projects
 
 - [tindak](https://github.com/irvan-putra/tindak) embeds this same bot
@@ -115,6 +112,7 @@ Ideas and corrections, not built yet.
 - **Bot display name (correction).** Set the bot's real DeltaChat display name to "jin Irvan's bot", not only a local contact alias.
 - **Mini-app icon version badge (correction).** A released mini-app icon still badged the previous version; correct the embedded icon so the badge matches the release before calling it done.
 - **Visible, recoverable downloads (idea).** Download progress (bar, percentage, downloaded/total size, and an honest unknown-total state) for app downloads and list syncing, plus resumable downloads where safely possible, for slow internet. Nothing built.
+- **Bot-running pill (idea).** The bot already runs as a foreground service with a permanent notification. On Android 16, promote it to a Live Update: the bot's state (serving N chats, or paused) as the status-bar chip, with one Stop action. It shows only while the bot is actually running and clears on a real stop. Below Android 16 it degrades to the normal ongoing notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built.
 
 ---
 
