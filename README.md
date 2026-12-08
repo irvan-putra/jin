@@ -75,6 +75,10 @@ The public demo uses free daily scheduled jobs, not paid always-on hosting.
 The full hosted service remains a separate option, with no new hosting approved.
 From-scratch redeploy, restart, state checks and teardown: [server/DEPLOY.md](server/DEPLOY.md).
 
+## Roadmap ideas
+
+- **Bot-running pill (idea).** The bot already runs as a foreground service with a permanent notification. On Android 16, promote it to a Live Update: the bot's state (serving N chats, or paused) as the status-bar chip, with one Stop action. It shows only while the bot is actually running and clears on a real stop. Below Android 16 it degrades to the normal ongoing notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built.
+
 ## Related projects
 
 - [tindak](https://github.com/irvan-putra/tindak) embeds this same bot
