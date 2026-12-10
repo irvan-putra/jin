@@ -2,8 +2,8 @@
 
 A throwaway public demo of what a jin bot does in a chat. It is **not** the real
 jin bot, holds no personal data, and is separate from every account the owner
-uses. It runs for free as a scheduled GitHub Actions job
-(`.github/workflows/demo-bot.yml`).
+uses. It runs for free as a GitHub Actions job that the owner starts by hand
+(`.github/workflows/demo-bot.yml`); there is no schedule.
 
 ## What it can do
 
@@ -14,16 +14,16 @@ uses. It runs for free as a scheduled GitHub Actions job
 
 ## What it cannot do
 
-- **Replies take 1-2 days, sometimes longer.** It wakes once daily at 03:17 UTC
-  (10:17 WIB), fetches messages, answers, and stops. GitHub may delay or skip
-  scheduled runs. Joining also needs the bot online, so the handshake can take
-  one run and your first reply another. There is no guaranteed delivery time.
+- **No automatic reply.** It is not scheduled. A run happens only when the owner
+  starts the workflow by hand; each run fetches messages, answers, and stops.
+  A message can wait days, and may never be answered. Joining also needs the bot
+  online, so the handshake can take one run and your first reply another. There
+  is no guaranteed delivery time.
 - **Not private.** Anyone with the invite can chat with it. Do not send anything
   personal. Lists are capped (20 items, 200 characters, 200 chats) and may be
   reset at any time.
 - It can lose its account: state lives in the Actions cache, which can be
-  evicted, and GitHub disables scheduled workflows on repos with 60 days without repository
-  activity (such as commits). If that happens the invite stops working until a new account is
+  evicted. If that happens the invite stops working until a new account is
   provisioned and the page is updated.
 
 ## How state is kept
@@ -38,8 +38,8 @@ repository.
 - First time only: run the workflow by hand with `provision` ticked. It creates
   one new chatmail account and prints its address and invite in the log. If
   state already exists it refuses to create another.
-- After that the schedule handles everything. Without saved state the scheduled
-  runs only print a warning.
+- After that every run is started by hand, with `provision` unticked. Without
+  saved state a run only prints a warning.
 - Local tests: `cd demo-bot && python -m unittest test_commands`.
 
 ## Restart, state check and teardown
@@ -51,8 +51,8 @@ new sealed cache. Check that the restored cache is the previous successful run,
 then use `list` from the same synthetic chat to verify its item survived. A
 green job alone is not a real message round trip.
 
-If schedules were disabled, enable the workflow in GitHub Actions after checking
-that the daily cron still exists on the default branch. If the cache was
+There is no cron to check: the workflow only has `workflow_dispatch`, so a run
+is always something the owner started. If the cache was
 lost, do not tick provision expecting to restore the old identity. It creates
 a replacement account with a different invite. Take down the page's old QR,
 provision deliberately, test a real round trip, and replace/decode-check the QR.
@@ -73,5 +73,5 @@ by deleting the workflow. No paid host was created for this demo.
 - [Later run served list from the same tester](https://github.com/irvan-putra/jin/actions/runs/45269636162), confirming its synthetic item survived a stop/start.
 - Seven local tests cover commands, isolation, caps and sealed-state restore.
 
-GitHub policy references: [schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule),
+GitHub policy references: [manual runs (workflow_dispatch)](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch),
 [cache retention](https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows#usage-limits-and-eviction-policy).

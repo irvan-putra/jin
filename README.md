@@ -15,10 +15,11 @@ is app-side.
 Web page: <https://vanipy.com/jin/> explains jin, shows install steps and
 links the APK. Updates are manual: install the latest APK over the existing
 app; there is no in-app updater. It also has a separate throwaway **Jin demo (public)** contact
-QR: replies take **1-2 days**, sometimes longer, and it is **not private**.
+QR: there is **no automatic reply** (it is not scheduled; it reads mail only
+while its owner starts a run), and it is **not private**.
 Ordinary text is echoed back; list commands are available too. The free demo
-runs once daily in GitHub Actions, not continuously, and does not host the
-full Android runtime. See [demo-bot/README.md](demo-bot/README.md) for caps,
+runs on demand in GitHub Actions, not continuously and not on a schedule, and
+does not host the full Android runtime. See [demo-bot/README.md](demo-bot/README.md) for caps,
 cache-loss/schedule limits and recovery. Source: `web/`.
 
 ## Using jin
@@ -72,7 +73,8 @@ parked: the Jin side route and transport provider exist, bidik does not use
 them yet, and nothing is proven on a real phone. See
 [docs/bidik-link.md](docs/bidik-link.md).
 
-The public demo uses free daily scheduled jobs, not paid always-on hosting.
+The public demo uses free on-demand GitHub Actions runs, not paid always-on
+hosting and not a schedule.
 The full hosted service remains a separate option, with no new hosting approved.
 From-scratch redeploy, restart, state checks and teardown: [server/DEPLOY.md](server/DEPLOY.md).
 
