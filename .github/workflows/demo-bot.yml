@@ -1,15 +1,14 @@
 name: demo bot
 
 # Throwaway public demo of jin's DeltaChat bot. It is NOT the real jin bot and
-# holds no personal data. It wakes on a schedule, fetches messages from the
-# chatmail relay, answers, and stops, so replies can be slow (GitHub's
-# scheduler can delay or skip runs). Account keys and chat lists are sealed
-# with a key kept in the JIN_DEMO_STATE_KEY Actions secret and carried between
-# runs in the Actions cache. Only ciphertext is stored; nothing secret is in
-# this repository.
+# holds no personal data. It runs ONLY when started by hand: there is no
+# schedule (removed 2026-12-11 at his review choice, "make it on-demand and
+# change the public invite"), so nobody can count on an automatic reply. A run
+# fetches messages from the chatmail relay, answers, and stops.
+# Account keys and chat lists are sealed with a key kept in the
+# JIN_DEMO_STATE_KEY Actions secret and carried between runs in the Actions
+# cache. Only ciphertext is stored; nothing secret is in this repository.
 on:
-  schedule:
-    - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
       provision:
