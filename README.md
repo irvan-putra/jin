@@ -6,8 +6,6 @@ delivers webxdc apps (`.xdc` files) to those chats. Everything runs on the
 phone as a foreground service; the only network traffic is IMAP/SMTP to the
 public chatmail relay. No Google push, no third-party servers.
 
-The roadmap is the [Roadmap](#roadmap): one line per item, each pointing at its issue.
-
 The bot's trust model is Delta Chat's own contact flow: whoever holds the
 bot's invitation QR can reach it. Any accepted chat is served with its own
 isolated list — a group gets a shared list, a direct chat gets a personal
@@ -23,6 +21,8 @@ Ordinary text is echoed back; list commands are available too. The free demo
 runs on demand in GitHub Actions, not continuously and not on a schedule, and
 does not host the full Android runtime. See [demo-bot/README.md](demo-bot/README.md) for caps,
 cache-loss/schedule limits and recovery. Source: `web/`.
+
+The roadmap is the [Roadmap](#roadmap): one line per item, each pointing at its issue.
 
 ## Using jin
 
