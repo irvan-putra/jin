@@ -38,9 +38,12 @@ public class MainActivityPairTest {
   }
 
   private static EditText input() {
-    EditText found =
-        firstInput(ShadowAlertDialog.getLatestAlertDialog().getWindow().getDecorView());
-    assertNotNull("the dialog asks for an address in a text field", found);
+    // The dialog's own view, as Robolectric kept it: the frame holding the text field.
+    android.view.View view =
+        org.robolectric.Shadows.shadowOf(ShadowAlertDialog.getLatestAlertDialog()).getView();
+    assertNotNull("the dialog carries a view", view);
+    EditText found = firstInput(view);
+    assertNotNull("and the view holds a text field", found);
     return found;
   }
 
