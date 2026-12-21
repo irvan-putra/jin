@@ -20,6 +20,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * Cross-app transport endpoint (contract v1, docs/transport-contract.md).
@@ -393,26 +394,11 @@ public class JinProvider extends ContentProvider {
             final File overflow = new File(stageDir, token + ".overflow");
             stageDir.mkdirs();
             overflow.delete();
+            final File done = new File(stageDir, token + ".done");
             new Thread(new Runnable() {
                 @Override public void run() {
-                    long total = 0;
                     try {
-                        FileOutputStream out = new FileOutputStream(part);
-                        FileInputStream in = new FileInputStream(pipe[0].getFileDescriptor());
-                        byte[] buf = new byte[65536];
-                        int n;
-                        while ((n = in.read(buf)) > 0) {
-                            total += n;
-                            if (total > TransportContract.DEFAULT_MAX_BYTES) {
-                                out.close(); in.close();
-                                part.delete();
-                                overflow.createNewFile();
-                                return;
-                            }
-                            out.write(buf, 0, n);
-                        }
-                        out.close(); in.close();
-                        new File(stageDir, token + ".done").createNewFile();
+                        drainStage(new FileInputStream(pipe[0].getFileDescriptor()), part, overflow, done);
                     } catch (IOException e) {
                         part.delete();
                     }
@@ -420,6 +406,37 @@ public class JinProvider extends ContentProvider {
             }, "jin-stage-drain").start();
             return pipe[1];
         } catch (IOException e) { return null; }
+    }
+
+    /**
+     * Drains a caller's staged write into {@code part}, and turns an oversized write into a visible
+     * {@code overflow} marker instead of an unbounded file.
+     *
+     * <p>A plain method over streams rather than the body of the drain thread, so the cap and the
+     * failure can be driven from a test: the thread exists only because a pipe's read end has to be
+     * consumed off the binder thread.
+     */
+    static void drainStage(InputStream in, File part, File overflow, File done) {
+        long total = 0;
+        try {
+            FileOutputStream out = new FileOutputStream(part);
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > TransportContract.DEFAULT_MAX_BYTES) {
+                    out.close(); in.close();
+                    part.delete();
+                    overflow.createNewFile();
+                    return;
+                }
+                out.write(buf, 0, n);
+            }
+            out.close(); in.close();
+            done.createNewFile();
+        } catch (IOException e) {
+            part.delete();
+        }
     }
 
     @Override public String getType(Uri uri) { return null; }

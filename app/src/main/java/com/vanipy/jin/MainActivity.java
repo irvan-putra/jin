@@ -37,6 +37,27 @@ public class MainActivity extends Activity {
     private TextView statusTitle, statusText, statusMeta, versionText;
     private Button primary, publishBtn, stopBtn;
     private final Handler handler = new Handler();
+
+    /**
+     * The clock the invitation wait is measured against. A field rather than a direct call so a test
+     * can stand where the ten-second wait runs out; the wall clock moves too slowly to wait for.
+     */
+    java.util.function.LongSupplier clock = System::currentTimeMillis;
+
+    /**
+     * Opens the invitation's deep link and says whether the phone had an app for it. A field because
+     * a test cannot make the platform refuse an intent, and the refusal is what the user is told.
+     */
+    java.util.function.Predicate<String> deepLinkOpener =
+            qr -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(qr)));
+                    return true;
+                } catch (Exception e) {
+                    return false;
+                }
+            };
+
     private String lastFingerprint = null;
 
     @Override protected void onCreate(Bundle b) {
@@ -239,7 +260,7 @@ public class MainActivity extends Activity {
         try { new FileWriter(new File(getFilesDir(), "INVITE_REQ")).close(); }
         catch (Exception e) { return; }
         Toast.makeText(this, "Preparing the invitation...", Toast.LENGTH_SHORT).show();
-        final long tap = System.currentTimeMillis();
+        final long tap = clock.getAsLong();
         final Runnable[] poll = new Runnable[1];
         poll[0] = new Runnable() { public void run() {
             File done = new File(getFilesDir(), "INVITE_DONE");
@@ -256,15 +277,13 @@ public class MainActivity extends Activity {
                     // RoutingActivity VIEW filter -> checkQr -> SecureJoin).
                     .setPositiveButton("Open in DeltaChat", (d, which) -> {
                         String qr = read(new File(getFilesDir(), "invite.txt")).trim();
-                        try {
-                            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(qr)));
-                        } catch (Exception e) {
+                        if (!deepLinkOpener.test(qr)) {
                             Toast.makeText(MainActivity.this, "Delta Chat app not found - scan the QR instead", Toast.LENGTH_LONG).show();
                         }
                     })
                     .setNegativeButton("Close", null)
                     .show();
-            } else if (System.currentTimeMillis() - tap < 10000) {
+            } else if (clock.getAsLong() - tap < 10000) {
                 handler.postDelayed(poll[0], 500);
             } else {
                 Toast.makeText(MainActivity.this, "QR not ready - is the bot service running?", Toast.LENGTH_LONG).show();

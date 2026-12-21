@@ -1,10 +1,13 @@
 package com.vanipy.jin;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Application;
+import android.content.Intent;
 import android.os.Looper;
 import android.widget.Button;
 import java.io.File;
@@ -75,11 +78,24 @@ public class MainActivityInvitePollTest {
     assertTrue(
         "titled so the user knows what to do with it: " + Shadows.shadowOf(d).getTitle(),
         Shadows.shadowOf(d).getTitle().toString().startsWith("Bot invitation"));
+
+    d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+
+    Intent started =
+        Shadows.shadowOf((Application) RuntimeEnvironment.application).getNextStartedActivity();
+    assertNotNull("with an app for the deep link, opening it hands that app the link", started);
+    assertEquals(DEEP_LINK, started.getDataString());
   }
 
   @Test
   public void openingItWithoutDeltaChatOnThePhoneSaysToScanInstead() throws Exception {
-    Activity a = runningActivity();
+    MainActivity a = (MainActivity) runningActivity();
+    final String[] tried = new String[1];
+    a.deepLinkOpener =
+        qr -> {
+          tried[0] = qr;
+          return false;
+        };
 
     ((Button) a.findViewById(R.id.primaryButton)).performClick();
     invitationReady(a);
@@ -87,6 +103,7 @@ public class MainActivityInvitePollTest {
     ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle(50);
 
+    assertEquals("the button tries the link the bot wrote", DEEP_LINK, tried[0]);
     String toast = ShadowToast.getTextOfLatestToast();
     assertTrue(
         "no app to open the deep link, so the phone offers the QR: " + toast,
@@ -95,10 +112,13 @@ public class MainActivityInvitePollTest {
 
   @Test
   public void anInvitationThatNeverArrivesStopsWaitingAndSaysSo() throws Exception {
-    Activity a = runningActivity();
+    MainActivity a = (MainActivity) runningActivity();
+    final long[] now = {1000L};
+    a.clock = () -> now[0];
 
     ((Button) a.findViewById(R.id.primaryButton)).performClick();
-    idle(11000);
+    now[0] = 11000L;
+    idle(600);
 
     String toast = ShadowToast.getTextOfLatestToast();
     assertTrue(
