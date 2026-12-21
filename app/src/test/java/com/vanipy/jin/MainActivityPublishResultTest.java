@@ -1,6 +1,7 @@
 package com.vanipy.jin;
 
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -133,5 +134,98 @@ public class MainActivityPublishResultTest {
     assertTrue(
         "a minute without an answer is reported, not waited out forever: " + toast,
         toast != null && toast.startsWith("Publish timed out"));
+  }
+
+  @Test
+  public void anAnswerWithNoChatsAndNoErrorsSaysOnlyWhatArrived() throws Exception {
+    Activity a = activity();
+    String sha = publishThroughThePicker(a, "xdc-bytes".getBytes("UTF-8"));
+
+    writeDone("{\"request\":\"" + token(a) + "\",\"sha256\":\"" + sha + "\"}");
+    idle(3);
+
+    String message = shownMessage();
+    assertTrue(
+        "nothing published, nothing skipped, nothing failed: " + message,
+        message.startsWith("Published to 0 chat(s)."));
+    assertTrue("and no empty sections are tacked on", !message.contains("Errors:"));
+  }
+
+  @Test
+  public void aChatListedWithAValueThatIsNotARecordIsJustNotCounted() throws Exception {
+    Activity a = activity();
+    String sha = publishThroughThePicker(a, "xdc-bytes".getBytes("UTF-8"));
+
+    writeDone(
+        "{\"request\":\""
+            + token(a)
+            + "\",\"sha256\":\""
+            + sha
+            + "\",\"published\":{\"chat-1\":\"yes\"}}");
+    idle(3);
+
+    String message = shownMessage();
+    assertTrue(
+        "a published entry that is not a record counts as published but not adopted: " + message,
+        message.contains("Published to 1 chat(s)."));
+    assertTrue("and no adoption is claimed", !message.contains("Recovered the already-delivered"));
+  }
+
+  @Test
+  public void aPartialEntryThatIsNotARecordStillNamesItsChat() throws Exception {
+    Activity a = activity();
+    String sha = publishThroughThePicker(a, "xdc-bytes".getBytes("UTF-8"));
+
+    writeDone(
+        "{\"request\":\""
+            + token(a)
+            + "\",\"sha256\":\""
+            + sha
+            + "\",\"partial\":{\"chat-2\":\"broken\"}}");
+    idle(3);
+
+    String message = shownMessage();
+    assertTrue(
+        "the chat is named even when its record is not one: " + message,
+        message.contains("chat chat-2:"));
+    assertTrue(
+        "and it says the file is the fix: " + message, message.contains("retry the SAME file"));
+  }
+
+  @Test
+  public void anAnswerForAnotherRequestStopsWaitingWhenTheMinuteIsUp() throws Exception {
+    MainActivity a = (MainActivity) activity();
+    final long[] now = {1000L};
+    a.clock = () -> now[0];
+    publishThroughThePicker(a, "xdc-bytes".getBytes("UTF-8"));
+
+    writeDone("{\"request\":\"someone-else\",\"published\":{\"a\":{}}}");
+    now[0] = 70000L;
+    idle(3);
+
+    assertNull(
+        "a stale answer shows nothing, even after the minute",
+        ShadowAlertDialog.getLatestAlertDialog());
+    String toast = ShadowToast.getTextOfLatestToast();
+    assertTrue(
+        "and it does not claim a timeout it did not have: " + toast,
+        toast == null || !toast.startsWith("Publish timed out"));
+  }
+
+  @Test
+  public void anAnswerAboutAnotherFileStopsWaitingWhenTheMinuteIsUp() throws Exception {
+    MainActivity a = (MainActivity) activity();
+    final long[] now = {1000L};
+    a.clock = () -> now[0];
+    publishThroughThePicker(a, "xdc-bytes".getBytes("UTF-8"));
+
+    writeDone(
+        "{\"request\":\"" + token(a) + "\",\"sha256\":\"deadbeef\",\"published\":{\"a\":{}}}");
+    now[0] = 70000L;
+    idle(3);
+
+    assertNull(
+        "an answer about another file is not this publish's",
+        ShadowAlertDialog.getLatestAlertDialog());
   }
 }

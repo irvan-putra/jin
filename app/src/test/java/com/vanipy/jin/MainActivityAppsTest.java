@@ -86,4 +86,31 @@ public class MainActivityAppsTest {
         ShadowToast.getTextOfLatestToast() != null
             && ShadowToast.getTextOfLatestToast().contains("Per-chat choices appear here"));
   }
+
+  @Test
+  public void anAppThatAlreadyHasAPrefixKeepsIt() throws Exception {
+    GrantsStore store = new GrantsStore(RuntimeEnvironment.application);
+    store.recordSeen(CALLER, cert());
+    store.setEnabled(CALLER, cert(), false, "/given");
+    Activity a = activity();
+
+    a.findViewById(R.id.menuApps).performClick();
+    ShadowAlertDialog.getLatestAlertDialog().getListView().performItemClick(null, 0, 0);
+
+    assertTrue("the app is allowed", store.isAuthorized(CALLER, cert()));
+    assertEquals("and the prefix it was given is not replaced", "/given", store.prefixFor(CALLER));
+  }
+
+  @Test
+  public void uncheckingAnAppTurnsItsGrantOff() throws Exception {
+    GrantsStore store = new GrantsStore(RuntimeEnvironment.application);
+    store.recordSeen(CALLER, cert());
+    store.setEnabled(CALLER, cert(), true, "/caller");
+    Activity a = activity();
+
+    a.findViewById(R.id.menuApps).performClick();
+    ShadowAlertDialog.getLatestAlertDialog().getListView().performItemClick(null, 0, 0);
+
+    assertFalse("unchecking is a revocation, not a note", store.isAuthorized(CALLER, cert()));
+  }
 }

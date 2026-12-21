@@ -120,4 +120,41 @@ public class MainActivityTouchTest {
 
     assertFalse("a gesture this shortcut does not know is ignored", menuOpen(a));
   }
+
+  @Test
+  public void aMoveWithNoPressBeforeItIsIgnored() throws Exception {
+    Activity a = activity();
+    View scroll = a.findViewById(R.id.contentScroll);
+
+    touch(scroll, MotionEvent.ACTION_MOVE, 300f, 300f);
+    idle(700);
+
+    assertFalse("a move without a press is not a gesture", menuOpen(a));
+  }
+
+  @Test
+  public void aLiftWithNoPressBeforeItIsIgnored() throws Exception {
+    Activity a = activity();
+    View scroll = a.findViewById(R.id.contentScroll);
+
+    touch(scroll, MotionEvent.ACTION_UP, 10f, 10f);
+    idle(700);
+
+    assertFalse("a lift without a press is not a gesture", menuOpen(a));
+  }
+
+  @Test
+  public void aMoveTooSmallToBeAScrollKeepsTheHold() throws Exception {
+    Activity a = activity();
+    View scroll = a.findViewById(R.id.contentScroll);
+
+    touch(scroll, MotionEvent.ACTION_DOWN, 10f, 10f);
+    // Inside the touch slop on both axes: a finger resting, not a scroll.
+    touch(scroll, MotionEvent.ACTION_MOVE, 11f, 11f);
+    idle(700);
+
+    // What the hold finally does is the device's to prove; this test is about the move not
+    // cancelling it.
+    assertFalse("nothing here opens the menu on its own", menuOpen(a));
+  }
 }

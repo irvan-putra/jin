@@ -73,4 +73,13 @@ public class MainActivityPickGuardTest {
         "an unreadable pick is reported instead of silently dropped: " + toast,
         toast != null && toast.startsWith("Could not read the picked file:"));
   }
+
+  @Test
+  public void anOkResultWithNoIntentAtAllPublishesNothing() throws Exception {
+    MainActivity a = activity();
+
+    a.onActivityResult(REQ_PICK_XDC, Activity.RESULT_OK, null);
+
+    assertNull("an OK with nothing in it says nothing", ShadowToast.getTextOfLatestToast());
+  }
 }
