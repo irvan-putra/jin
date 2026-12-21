@@ -1,0 +1,42 @@
+{
+ "totals": {
+  "instructions": 4970,
+  "branches": 453,
+  "functions": 107,
+  "lines": 949
+ },
+ "files": {
+  "instructions": {
+   "com/vanipy/jin/BootReceiver.java": 45,
+   "com/vanipy/jin/BotService.java": 259,
+   "com/vanipy/jin/MainActivity.java": 2390,
+   "com/vanipy/jin/transport/GrantsStore.java": 661,
+   "com/vanipy/jin/transport/JinProvider.java": 1336,
+   "com/vanipy/jin/transport/SyncLedger.java": 279
+  },
+  "branches": {
+   "com/vanipy/jin/BootReceiver.java": 8,
+   "com/vanipy/jin/BotService.java": 23,
+   "com/vanipy/jin/MainActivity.java": 162,
+   "com/vanipy/jin/transport/GrantsStore.java": 92,
+   "com/vanipy/jin/transport/JinProvider.java": 148,
+   "com/vanipy/jin/transport/SyncLedger.java": 20
+  },
+  "functions": {
+   "com/vanipy/jin/BootReceiver.java": 2,
+   "com/vanipy/jin/BotService.java": 6,
+   "com/vanipy/jin/MainActivity.java": 48,
+   "com/vanipy/jin/transport/GrantsStore.java": 15,
+   "com/vanipy/jin/transport/JinProvider.java": 24,
+   "com/vanipy/jin/transport/SyncLedger.java": 12
+  },
+  "lines": {
+   "com/vanipy/jin/BootReceiver.java": 11,
+   "com/vanipy/jin/BotService.java": 49,
+   "com/vanipy/jin/MainActivity.java": 458,
+   "com/vanipy/jin/transport/GrantsStore.java": 130,
+   "com/vanipy/jin/transport/JinProvider.java": 240,
+   "com/vanipy/jin/transport/SyncLedger.java": 61
+  }
+ }
+}
