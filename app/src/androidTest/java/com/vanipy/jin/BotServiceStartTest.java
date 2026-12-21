@@ -85,4 +85,38 @@ public class BotServiceStartTest {
     assertNotNull("the worker never reached the runtime: no log was written", evidence);
     assertTrue("the runtime logged something: " + evidence.getName(), evidence.length() > 0);
   }
+
+  @Test
+  public void theOtherModeAlsoRunsTheRuntime() {
+    Context ctx = ctx();
+    InstrumentationRegistry.getInstrumentation()
+        .getUiAutomation()
+        .grantRuntimePermission(
+            ctx.getPackageName(), android.Manifest.permission.POST_NOTIFICATIONS);
+    Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+    launch.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
+    ctx.startActivity(launch);
+    SystemClock.sleep(3000);
+    ctx.stopService(new Intent(ctx, BotService.class));
+    SystemClock.sleep(1000);
+    for (String name : new String[] {"bot.log", "validation.log"}) {
+      new File(ctx.getFilesDir(), name).delete();
+    }
+
+    ctx.startForegroundService(new Intent(ctx, BotService.class).putExtra("mode", "syncfixture"));
+
+    NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+    Notification posted = null;
+    long deadline = SystemClock.uptimeMillis() + TIMEOUT_MS;
+    while (SystemClock.uptimeMillis() < deadline && posted == null) {
+      for (android.service.notification.StatusBarNotification sbn : nm.getActiveNotifications()) {
+        if (sbn.getId() == 1) posted = sbn.getNotification();
+      }
+      if (posted == null) SystemClock.sleep(200);
+    }
+    assertNotNull("the fixture mode posts its notification too", posted);
+    String text = String.valueOf(posted.extras.getCharSequence(Notification.EXTRA_TEXT));
+    assertTrue(
+        "and says which mode is running: " + text, text.contains("offline transport fixture"));
+  }
 }
