@@ -39,6 +39,10 @@ public class BotServiceStartTest {
     // A foreground service may only be started while the app is in front, which is how a user
     // starts
     // it too: the screen first, then the button.
+    InstrumentationRegistry.getInstrumentation()
+        .getUiAutomation()
+        .grantRuntimePermission(
+            ctx.getPackageName(), android.Manifest.permission.POST_NOTIFICATIONS);
     Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
     launch.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
     ctx.startActivity(launch);
