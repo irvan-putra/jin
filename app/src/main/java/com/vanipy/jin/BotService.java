@@ -23,9 +23,8 @@ public class BotService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         NotificationManager nm = getSystemService(NotificationManager.class);
-        if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(new NotificationChannel("bot", "Bot service", NotificationManager.IMPORTANCE_LOW));
-        }
+        // minSdk is 26: the channel API is always there.
+        nm.createNotificationChannel(new NotificationChannel("bot", "Bot service", NotificationManager.IMPORTANCE_LOW));
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -41,8 +40,7 @@ public class BotService extends Service {
                 : mode.equals("provision") ? "creating bot account"
                 : mode.equals("syncfixture") ? "offline transport fixture running"
                 : "offline validation running";
-        Notification.Builder nb = Build.VERSION.SDK_INT >= 26
-                ? new Notification.Builder(this, "bot") : new Notification.Builder(this);
+        Notification.Builder nb = new Notification.Builder(this, "bot");
         Notification n = nb.setContentTitle("jin")
                 .setContentText(label)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
