@@ -76,11 +76,22 @@ public class SyncLedger {
     throw new ReuseException();
   }
 
-  public synchronized void put(
-      String token, String hash, String metaHash, String fileSha, String ref) {
+  public void put(String token, String hash, String metaHash, String fileSha, String ref) {
+    put(token, hash, metaHash, fileSha, ref, System.currentTimeMillis());
+  }
+
+  /**
+   * The same write, with the timestamp it is given.
+   *
+   * <p>The timestamp is an argument because every value this method puts is a string or a whole
+   * number, none of which JSON can refuse - so the catch below would be a line nothing could ever
+   * reach. Given a timestamp JSON cannot hold, the entry is refused and nothing is recorded, and a
+   * test asks for exactly that.
+   */
+  synchronized void put(
+      String token, String hash, String metaHash, String fileSha, String ref, double now) {
     JSONObject all = load();
     try {
-      long now = System.currentTimeMillis();
       Iterator<String> it = all.keys();
       while (it.hasNext()) {
         JSONObject e = all.optJSONObject(it.next());
