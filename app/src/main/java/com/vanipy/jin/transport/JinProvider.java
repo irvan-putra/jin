@@ -397,11 +397,9 @@ public class JinProvider extends ContentProvider {
             final File done = new File(stageDir, token + ".done");
             new Thread(new Runnable() {
                 @Override public void run() {
-                    try {
-                        drainStage(new FileInputStream(pipe[0].getFileDescriptor()), part, overflow, done);
-                    } catch (IOException e) {
-                        part.delete();
-                    }
+                    // drainStage reports its own failures on disk; opening a pipe's read end cannot
+                    // fail in a way the caller could act on.
+                    drainStage(new FileInputStream(pipe[0].getFileDescriptor()), part, overflow, done);
                 }
             }, "jin-stage-drain").start();
             return pipe[1];
