@@ -230,24 +230,23 @@ public class MainActivity extends Activity {
     }
 
     private void startLiveWithBatteryPrompt() {
-        // Battery cost disclosure + exemption prompt before first live start.
-        if (Build.VERSION.SDK_INT >= 23) {
-            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
-            if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
-                new android.app.AlertDialog.Builder(this)
-                    .setTitle("Background battery use")
-                    .setMessage("The bot keeps a permanent notification and a low-power connection to the chatmail relay so it can deliver updates at any time. This uses some battery. Android will next ask to exclude this app from battery optimization; stopping the bot releases everything.")
-                    .setPositiveButton("Continue", (d, w) -> {
-                        try {
-                            startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                    android.net.Uri.parse("package:" + getPackageName())));
-                        } catch (Exception ignored) {}
-                        startMode("live");
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show();
-                return;
-            }
+        // Battery cost disclosure + exemption prompt before first live start. minSdk is 26, so the
+        // PowerManager call and the exemption API are always there.
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Background battery use")
+                .setMessage("The bot keeps a permanent notification and a low-power connection to the chatmail relay so it can deliver updates at any time. This uses some battery. Android will next ask to exclude this app from battery optimization; stopping the bot releases everything.")
+                .setPositiveButton("Continue", (d, w) -> {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                android.net.Uri.parse("package:" + getPackageName())));
+                    } catch (Exception ignored) {}
+                    startMode("live");
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+            return;
         }
         startMode("live");
     }
