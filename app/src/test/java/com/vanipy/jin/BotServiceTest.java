@@ -120,7 +120,7 @@ public class BotServiceTest {
     ServiceController<BotService> c = controller();
     BotService service = c.get();
     File stop = new File(RuntimeEnvironment.getApplication().getFilesDir(), "STOP");
-    assertTrue(stop.exists() || stop.delete() || true);
+    assertFalse("nothing has asked the runtime to stop yet", stop.exists());
 
     c.destroy();
 
