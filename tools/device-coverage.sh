@@ -18,6 +18,24 @@ gradle --no-daemon -PdeviceCoverage assembleDebug assembleDebugAndroidTest || ex
 adb install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
 
+# Warm the app up before instrumenting it. This APK is arm64-only and the emulator reaches it through
+# ARM->x86 translation, where a cold start takes far longer than a test's own foreground wait; the
+# first instrumented attempt failed exactly there ("app did not come to the foreground", run
+# 50738156640). Starting it here, and waiting for it to actually be the resumed activity, means the
+# classes below run against a live process instead of a cold translated one.
+adb shell pm grant com.vanipy.jin android.permission.POST_NOTIFICATIONS || true
+adb shell am start -W -n com.vanipy.jin/.MainActivity >/dev/null 2>&1 || true
+warm=0
+while [ $warm -lt 60 ]; do
+  if adb shell dumpsys activity activities 2>/dev/null | grep -m1 mResumedActivity | grep -q com.vanipy.jin; then
+    echo "app is foreground after ${warm}0s"
+    break
+  fi
+  sleep 10
+  warm=$((warm+1))
+done
+adb shell dumpsys activity activities 2>/dev/null | grep -m1 mResumedActivity || true
+
 mkdir -p app/build/device-coverage
 failed=""
 for cls in MenuEntryTest; do
