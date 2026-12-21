@@ -690,6 +690,73 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void commitRefusesATokenThatIsNotAToken() {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    Bundle meta = new Bundle();
+    meta.putString(TransportContract.K_META, "{\"chat\":\"chat-1\",\"text\":\"hi\"}");
+
+    assertEquals(
+        TransportContract.E_BAD_TOKEN,
+        call(provider, TransportContract.M_COMMIT, "bad token!", meta)
+            .getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void commitNeedsMetadataItCanRead() {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    call(provider, TransportContract.M_STAGE, "tok_meta1", null);
+
+    assertEquals(
+        "no extras at all",
+        TransportContract.E_MALFORMED,
+        call(provider, TransportContract.M_COMMIT, "tok_meta1", null)
+            .getString(TransportContract.K_ERROR));
+    assertEquals(
+        "extras with no metadata in them",
+        TransportContract.E_MALFORMED,
+        call(provider, TransportContract.M_COMMIT, "tok_meta1", new Bundle())
+            .getString(TransportContract.K_ERROR));
+    Bundle bad = new Bundle();
+    bad.putString(TransportContract.K_META, "not json");
+    assertEquals(
+        "metadata that is not JSON",
+        TransportContract.E_MALFORMED,
+        call(provider, TransportContract.M_COMMIT, "tok_meta1", bad)
+            .getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aTimestampFromTheFutureIsRefused() {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    grants.setChatScope(PKG, "chat-1", "send", true);
+    Bundle meta = new Bundle();
+    meta.putString(
+        TransportContract.K_META,
+        "{\"chat\":\"chat-1\",\"text\":\"hi\",\"ts\":"
+            + (System.currentTimeMillis() + TransportContract.MAX_FUTURE_SKEW_MS + 60000)
+            + "}");
+
+    assertEquals(
+        TransportContract.E_FUTURE_TS,
+        call(provider, TransportContract.M_COMMIT, "tok_future1", meta)
+            .getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aChatWithoutASendGrantIsRefused() {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    Bundle meta = new Bundle();
+    meta.putString(
+        TransportContract.K_META,
+        "{\"chat\":\"chat-1\",\"text\":\"hi\",\"ts\":" + System.currentTimeMillis() + "}");
+
+    assertEquals(
+        TransportContract.E_CHAT_NOT_GRANTED,
+        call(provider, TransportContract.M_COMMIT, "tok_chat1", meta)
+            .getString(TransportContract.K_ERROR));
+  }
+
+  @Test
   public void cancelTakesTheStagedFilesAway() throws Exception {
     grants.setEnabled(PKG, CERT_A, true, "/x");
     call(provider, TransportContract.M_STAGE, "tok_cancel1", null);
