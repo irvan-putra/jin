@@ -235,6 +235,18 @@ public class GrantsStoreTest {
   }
 
   @Test
+  public void reEnablingAGrantPutsItsChatsBackInTheListing() {
+    grants.setEnabled(PKG, CERT, true, "");
+    grants.setChatScope(PKG, "chat-1", "send", true);
+    grants.setEnabled(PKG, CERT, false, null);
+    assertTrue("off: nothing listed", grants.grantedChats(PKG, "send").isEmpty());
+
+    grants.setEnabled(PKG, CERT, true, null);
+
+    assertEquals("on again: the scope is still there", 1, grants.grantedChats(PKG, "send").size());
+  }
+
+  @Test
   public void aGrantWithNoChatsObjectGrantsNoChat() throws Exception {
     prefs()
         .edit()
@@ -247,7 +259,7 @@ public class GrantsStoreTest {
   }
 
   @Test
-  public void aDisabledGrantGrantsNoChatEvenWhenTheScopesAreThere() throws Exception {
+  public void aDisabledGrantGrantsNoChatAndListsNoneEither() throws Exception {
     prefs()
         .edit()
         .putString(
@@ -256,10 +268,8 @@ public class GrantsStoreTest {
         .apply();
 
     assertFalse("disabled", grants.isChatSendGranted(PKG, "chat-1"));
-    assertEquals(
-        "the listing reports the scope as it is configured; the enabled check is what decides"
-            + " access",
-        1,
-        grants.grantedChats(PKG, "send").size());
+    assertTrue(
+        "a turned-off grant lists no chats, so the list cannot say granted about a revoked grant",
+        grants.grantedChats(PKG, "send").isEmpty());
   }
 }
