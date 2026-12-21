@@ -89,6 +89,94 @@ public class MainActivityPublishTest {
   }
 
   @Test
+  public void theResultIsOnlyTakenForTheRequestThatAskedForIt() throws Exception {
+    Activity a = activity(true, true);
+    String sha = publishThroughThePicker(a, "xdc-bytes".getBytes("UTF-8"));
+    String token =
+        a.getSharedPreferences("bot", Activity.MODE_PRIVATE).getString("pending_publish_token", "");
+    File dir = RuntimeEnvironment.application.getFilesDir();
+
+    // An answer to somebody else's request: ignored, and the poll keeps waiting.
+    try (FileWriter w = new FileWriter(new File(dir, "PUBLISH_DONE"))) {
+      w.write("{\"request\":\"someone-else\",\"sha256\":\"" + sha + "\",\"published\":{\"a\":{}}}");
+    }
+    idle(3);
+    assertNull("a stale answer shows no result", ShadowAlertDialog.getLatestAlertDialog());
+
+    // The real answer.
+    try (FileWriter w = new FileWriter(new File(dir, "PUBLISH_DONE"))) {
+      w.write(
+          "{\"request\":\""
+              + token
+              + "\",\"sha256\":\""
+              + sha
+              + "\",\"published\":{\"chat-1\":{\"adopted\":true},\"chat-2\":{}},"
+              + "\"skipped\":{\"chat-3\":{}},\"errors\":{\"chat-4\":\"relay down\"}}");
+    }
+    idle(3);
+
+    assertNotNull("the result is shown", ShadowAlertDialog.getLatestAlertDialog());
+    String message =
+        ((android.widget.TextView)
+                ShadowAlertDialog.getLatestAlertDialog().findViewById(android.R.id.message))
+            .getText()
+            .toString();
+    assertTrue(
+        "the count of chats it reached: " + message, message.contains("Published to 2 chat(s)."));
+    assertTrue(
+        "the ones that already had it: " + message,
+        message.contains("Already had this exact file: 1."));
+    assertTrue(
+        "the adopted bubbles: " + message,
+        message.contains(
+            "Recovered the already-delivered app bubble without sending a duplicate: 1."));
+    assertTrue("and the failures: " + message, message.contains("chat-4: relay down"));
+    assertEquals(
+        "the pending reference is cleared once the result is taken",
+        null,
+        a.getSharedPreferences("bot", Activity.MODE_PRIVATE)
+            .getString("pending_publish_token", null));
+  }
+
+  @Test
+  public void anAnswerForAnotherFileIsIgnored() throws Exception {
+    Activity a = activity(true, true);
+    String token;
+    publishThroughThePicker(a, "xdc-bytes".getBytes("UTF-8"));
+    token =
+        a.getSharedPreferences("bot", Activity.MODE_PRIVATE).getString("pending_publish_token", "");
+    File dir = RuntimeEnvironment.application.getFilesDir();
+
+    try (FileWriter w = new FileWriter(new File(dir, "PUBLISH_DONE"))) {
+      w.write("{\"request\":\"" + token + "\",\"sha256\":\"deadbeef\",\"published\":{\"a\":{}}}");
+    }
+    idle(3);
+
+    assertNull(
+        "an answer about another file is not this publish's result",
+        ShadowAlertDialog.getLatestAlertDialog());
+  }
+
+  private static void idle(long seconds) {
+    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        .idleFor(java.time.Duration.ofSeconds(seconds));
+  }
+
+  /** Hands the activity a picked file the way the picker does, and returns the sha it recorded. */
+  private static String publishThroughThePicker(Activity a, byte[] payload) throws Exception {
+    File picked = new File(RuntimeEnvironment.application.getCacheDir(), "picked.xdc");
+    try (java.io.FileOutputStream out = new java.io.FileOutputStream(picked)) {
+      out.write(payload);
+    }
+    Intent data = new Intent();
+    data.setData(android.net.Uri.fromFile(picked));
+    a.onActivityResult(43, Activity.RESULT_OK, data);
+    String sha = com.vanipy.jin.transport.SyncLedger.sha256Hex(payload).toLowerCase();
+    idle(2);
+    return sha;
+  }
+
+  @Test
   public void aSecondPublishWhileOneIsPendingIsRefused() throws Exception {
     Activity a = activity(true, true);
     ((MainActivity) a).queuePublish(new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}));
