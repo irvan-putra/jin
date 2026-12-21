@@ -45,9 +45,24 @@ public class MainActivityTouchTest {
     Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis));
   }
 
-  private static void touch(View v, int action, float x, float y) {
+  /**
+   * Drives the gesture listener itself. A dispatched event would first be offered to the scroll
+   * view's children, so whether it ever reaches the listener depends on what sits under the finger;
+   * the listener is what this test is about.
+   */
+  private static boolean touch(View v, int action, float x, float y) throws Exception {
+    View.OnTouchListener listener = listenerOf(v);
     long now = SystemClock.uptimeMillis();
-    v.dispatchTouchEvent(MotionEvent.obtain(now, now, action, x, y, 0));
+    return listener.onTouch(v, MotionEvent.obtain(now, now, action, x, y, 0));
+  }
+
+  private static View.OnTouchListener listenerOf(View v) throws Exception {
+    java.lang.reflect.Field infoField = View.class.getDeclaredField("mListenerInfo");
+    infoField.setAccessible(true);
+    Object info = infoField.get(v);
+    java.lang.reflect.Field touchField = info.getClass().getDeclaredField("mOnTouchListener");
+    touchField.setAccessible(true);
+    return (View.OnTouchListener) touchField.get(info);
   }
 
   private static boolean menuOpen(Activity a) {

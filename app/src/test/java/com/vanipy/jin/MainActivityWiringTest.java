@@ -58,6 +58,29 @@ public class MainActivityWiringTest {
     return t == null ? "" : t.getText().toString();
   }
 
+  /**
+   * The logs dialog carries its text in a scrollable TextView, not in the message slot. The longest
+   * text in the dialog is the log itself; the title and the buttons are short.
+   */
+  private static String dialogText(AlertDialog d) {
+    java.util.List<TextView> all = new java.util.ArrayList<>();
+    collectText(d.getWindow().getDecorView(), all);
+    String longest = "";
+    for (TextView t : all) {
+      String s = t.getText().toString();
+      if (s.length() > longest.length()) longest = s;
+    }
+    return longest;
+  }
+
+  private static void collectText(View v, java.util.List<TextView> out) {
+    if (v instanceof TextView) out.add((TextView) v);
+    if (v instanceof ViewGroup) {
+      ViewGroup g = (ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) collectText(g.getChildAt(i), out);
+    }
+  }
+
   private static EditText editTextIn(AlertDialog d) {
     return find(d.getWindow().getDecorView(), EditText.class);
   }
@@ -167,7 +190,7 @@ public class MainActivityWiringTest {
 
     a.findViewById(R.id.menuLogs).performClick();
 
-    String shown = message(ShadowAlertDialog.getLatestAlertDialog());
+    String shown = dialogText(ShadowAlertDialog.getLatestAlertDialog());
     assertTrue("the newest lines are the ones shown: " + shown, shown.contains("THE LAST LINE"));
     assertTrue(
         "and they are labelled with the file they came from", shown.contains("== bot.log =="));
@@ -181,7 +204,7 @@ public class MainActivityWiringTest {
 
     a.findViewById(R.id.menuLogs).performClick();
 
-    String shown = message(ShadowAlertDialog.getLatestAlertDialog());
+    String shown = dialogText(ShadowAlertDialog.getLatestAlertDialog());
     assertTrue("the file is still named: " + shown, shown.startsWith("== bot.log =="));
     assertFalse("with nothing under it, and no crash: " + shown, shown.contains("Exception"));
   }
