@@ -105,6 +105,25 @@ public class SyncLedgerTest {
   }
 
   @Test
+  public void aWriteThatCannotEvenStartIsSwallowedRatherThanThrownAtTheCaller() throws Exception {
+    // The temporary file's own path is taken by a directory, so the write cannot start at all.
+    assertTrue(new File(app.getFilesDir(), "SYNC_LEDGER.tmp").mkdirs());
+
+    new SyncLedger(app).put("tok", "hash", "meta", "fileSha", "ref-4");
+
+    assertNull("nothing was recorded", new SyncLedger(app).check("tok", "hash"));
+  }
+
+  @Test
+  public void aTimestampJsonCannotHoldRecordsNothing() throws Exception {
+    // JSON refuses a non-finite number, which is the one thing this write can be handed that it
+    // cannot store. The answer is to record nothing rather than to throw at the caller mid-send.
+    new SyncLedger(app).put("tok", "hash", "meta", "fileSha", "ref-5", Double.NaN);
+
+    assertNull("no entry for a send that could not be recorded", new SyncLedger(app).entry("tok"));
+  }
+
+  @Test
   public void aStatusFileThatIsNotThereReadsAsUnknown() {
     assertNull("no status yet", new SyncLedger(app).statusOf(app, "ref-1"));
   }
