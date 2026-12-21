@@ -17,6 +17,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowAlertDialog;
@@ -66,7 +67,7 @@ public class MainActivityChatGrantsTest {
     AlertDialog send = ShadowAlertDialog.getLatestAlertDialog();
     assertTrue(
         "the send list names the caller",
-        send.getTitle().toString().startsWith(CALLER + " may SEND"));
+        Shadows.shadowOf(send).getTitle().toString().startsWith(CALLER + " may SEND"));
     assertEquals("and offers the chat the bot is in", 1, send.getListView().getCount());
     assertEquals(NAME, send.getListView().getItemAtPosition(0).toString());
     assertFalse("nothing is allowed until tapped", store.isChatSendGranted(CALLER, HANDLE));
@@ -91,8 +92,12 @@ public class MainActivityChatGrantsTest {
 
     AlertDialog recv = ShadowAlertDialog.getLatestAlertDialog();
     assertTrue(
-        "the read list is titled with the prefix the app commands carry: " + recv.getTitle(),
-        recv.getTitle().toString().startsWith(CALLER + " may READ /caller commands from"));
+        "the read list is titled with the prefix the app commands carry: "
+            + Shadows.shadowOf(recv).getTitle(),
+        Shadows.shadowOf(recv)
+            .getTitle()
+            .toString()
+            .startsWith(CALLER + " may READ /caller commands from"));
     assertEquals(1, recv.getListView().getCount());
     assertFalse(store.isChatRecvGranted(CALLER, HANDLE));
 
