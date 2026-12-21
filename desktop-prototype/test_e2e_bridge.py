@@ -18,7 +18,7 @@ from ops_store import OpsStore
 
 CHATMAIL = os.environ.get("CHATMAIL_DOMAIN", "nine.testrun.org")
 XDC = os.environ.get("XDC_PATH", "/tmp/xdcbuild/shared-list.xdc")
-RPC_SERVER = "/tmp/dcbot/bin/deltachat-rpc-server"
+RPC_SERVER = "/tmp/jin/bin/deltachat-rpc-server"
 if not os.path.exists(RPC_SERVER):
     RPC_SERVER = "deltachat-rpc-server"
 
