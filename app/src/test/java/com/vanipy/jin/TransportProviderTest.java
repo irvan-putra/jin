@@ -757,6 +757,121 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void anExpiredStagingTokenIsRefusedAtCommit() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    grants.setChatScope(PKG, "chat-1", "send", true);
+    call(provider, TransportContract.M_STAGE, "tok_exp1", null);
+    // Age the staging stamp past the token's life, with the partial upload still on disk.
+    RuntimeEnvironment.getApplication()
+        .getSharedPreferences("transport_stage", 0)
+        .edit()
+        .putLong("ts.tok_exp1", 1L)
+        .commit();
+    stageFile("tok_exp1", ".part", new byte[] {1, 2});
+    Bundle meta = new Bundle();
+    meta.putString(
+        TransportContract.K_META,
+        "{\"chat\":\"chat-1\",\"text\":\"hi\",\"ts\":" + System.currentTimeMillis() + "}");
+
+    assertEquals(
+        TransportContract.E_BAD_TOKEN,
+        call(provider, TransportContract.M_COMMIT, "tok_exp1", meta)
+            .getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void anUploadOverTheLimitIsRefusedAndDropped() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    grants.setChatScope(PKG, "chat-1", "send", true);
+    call(provider, TransportContract.M_STAGE, "tok_big1", null);
+    java.io.File part = stageFile("tok_big1", ".part", new byte[] {1});
+    stageFile("tok_big1", ".overflow", null);
+    Bundle meta = new Bundle();
+    meta.putString(
+        TransportContract.K_META,
+        "{\"chat\":\"chat-1\",\"text\":\"hi\",\"ts\":" + System.currentTimeMillis() + "}");
+
+    assertEquals(
+        TransportContract.E_FILE_TOO_LARGE,
+        call(provider, TransportContract.M_COMMIT, "tok_big1", meta)
+            .getString(TransportContract.K_ERROR));
+    assertFalse("the oversized upload is gone", part.exists());
+  }
+
+  @Test
+  public void aFileThatWasAnnouncedButNeverArrivedIsIncomplete() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    grants.setChatScope(PKG, "chat-1", "send", true);
+    call(provider, TransportContract.M_STAGE, "tok_nofile1", null);
+    Bundle meta = new Bundle();
+    meta.putString(
+        TransportContract.K_META,
+        "{\"chat\":\"chat-1\",\"text\":\"hi\",\"filename\":\"x.bin\",\"mime\":\"application/octet-stream\",\"ts\":"
+            + System.currentTimeMillis()
+            + "}");
+
+    assertEquals(
+        TransportContract.E_STAGE_INCOMPLETE,
+        call(provider, TransportContract.M_COMMIT, "tok_nofile1", meta)
+            .getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aBridgeCallWithNoBotRunningSaysSo() {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    new java.io.File(RuntimeEnvironment.getApplication().getFilesDir(), "SYNC_ALIVE").delete();
+
+    assertEquals(
+        TransportContract.E_BOT_NOT_RUNNING,
+        call(provider, TransportContract.M_LIST_CHATS, null, null)
+            .getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aBridgeCallPassesTheRuntimesErrorThrough() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    botAlive();
+    Thread responder = respondOnce("{\"ok\":false,\"error\":\"E_RELAY_DOWN\"}");
+
+    Bundle r = call(provider, TransportContract.M_POLL, "cursor-1", null);
+
+    responder.join(3000);
+    assertFalse("an error is never an empty result", r.getBoolean(TransportContract.K_OK));
+    assertEquals("E_RELAY_DOWN", r.getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aBridgeCallCarriesItemsCursorAndTheGapItWasToldAbout() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    botAlive();
+    Thread responder =
+        respondOnce(
+            "{\"ok\":true,\"items\":\"[1,2]\",\"cursor\":\"c2\",\"gap\":true,\"first_available\":\"40\"}");
+
+    Bundle r = call(provider, TransportContract.M_LIST_CHATS, null, null);
+
+    responder.join(3000);
+    assertTrue(r.getBoolean(TransportContract.K_OK));
+    assertEquals("[1,2]", r.getString(TransportContract.K_ITEMS));
+    assertEquals("c2", r.getString(TransportContract.K_CURSOR));
+    assertTrue("the gap is reported", r.getBoolean(TransportContract.K_GAP));
+    assertEquals("40", r.getString(TransportContract.K_FIRST_AVAILABLE));
+  }
+
+  @Test
+  public void theCursorStubsAnswerNothing() {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    android.net.Uri uri =
+        android.net.Uri.parse("content://" + TransportContract.AUTHORITY + "/stage/x");
+
+    assertEquals(null, provider.getType(uri));
+    assertEquals(null, provider.query(uri, null, null, null, null));
+    assertEquals(null, provider.insert(uri, new android.content.ContentValues()));
+    assertEquals(0, provider.delete(uri, null, null));
+    assertEquals(0, provider.update(uri, new android.content.ContentValues(), null, null));
+  }
+
+  @Test
   public void cancelTakesTheStagedFilesAway() throws Exception {
     grants.setEnabled(PKG, CERT_A, true, "/x");
     call(provider, TransportContract.M_STAGE, "tok_cancel1", null);
