@@ -37,11 +37,23 @@ public class MainActivityPairTest {
     return Robolectric.buildActivity(MainActivity.class).setup().get();
   }
 
-  private static EditText input(Activity a) {
-    android.view.View message =
-        ShadowAlertDialog.getLatestAlertDialog().findViewById(android.R.id.message);
-    assertNotNull(message);
-    return (EditText) ((android.view.ViewGroup) message.getParent()).getChildAt(1);
+  private static EditText input() {
+    EditText found =
+        firstInput(ShadowAlertDialog.getLatestAlertDialog().getWindow().getDecorView());
+    assertNotNull("the dialog asks for an address in a text field", found);
+    return found;
+  }
+
+  private static EditText firstInput(android.view.View v) {
+    if (v instanceof EditText) return (EditText) v;
+    if (v instanceof android.view.ViewGroup) {
+      android.view.ViewGroup group = (android.view.ViewGroup) v;
+      for (int i = 0; i < group.getChildCount(); i++) {
+        EditText found = firstInput(group.getChildAt(i));
+        if (found != null) return found;
+      }
+    }
+    return null;
   }
 
   @Test
@@ -63,7 +75,7 @@ public class MainActivityPairTest {
   public void anAddressIsHandedToTheRuntimeInPairingMode() throws Exception {
     Activity a = activity();
     a.findViewById(R.id.menuPairBidik).performClick();
-    EditText field = input(a);
+    EditText field = input();
     field.setText(BIDIK);
 
     ShadowAlertDialog.getLatestAlertDialog()
