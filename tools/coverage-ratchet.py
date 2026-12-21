@@ -45,7 +45,9 @@ Usage
     python3 tools/coverage-ratchet.py --update         # raise the baseline
     python3 tools/coverage-ratchet.py --print-baseline # show the JSON, write nothing
 
-It lives in tools/ beside device-coverage.sh, the script that produces the report it reads.
+It lives beside coverage-summary.py and coverage-missed.py, the two scripts the same job runs on
+the same report. The repository's Python check covers the root tools/ directory (the app's Python
+side) at 100%; this is build tooling for the Android half, like device-coverage.sh.
 """
 
 import argparse
@@ -119,6 +121,21 @@ def baseline_json(covered, totals):
         )
         + "\n"
     )
+
+
+def shortfalls(totals):
+    """Every measure that is not fully covered, and by how much.
+
+    The ratchet alone compares covered counts, so code added without a test - covered stays put, the
+    total rises - would slip through it. This is the other half of the same rule: all four measures
+    at 100%, no exclusions and no ignore lists, so new code arrives with its test or not at all.
+    """
+    out = []
+    for _, label in MEASURES:
+        missed, reached = totals[label]
+        if missed:
+            out.append(f"{label}: {missed} of {missed + reached} not covered")
+    return out
 
 
 def compare(now, now_total, record, recorded_total, label):
@@ -211,6 +228,16 @@ def main():
                 "A ratchet only goes up. Fix the regression, or use --force for a deletion."
             )
             return 1
+        short = shortfalls(totals)
+        if short:
+            print("refusing to record a baseline that is not fully covered:")
+            for message in short:
+                print("  " + message)
+            print(
+                "The record may only ever say 100% of what exists: write the test, or delete the "
+                "code a test cannot reach."
+            )
+            return 1
         with open(args.baseline, "w") as fh:
             fh.write(baseline_json(covered, totals))
         print(
@@ -255,6 +282,16 @@ def main():
     summary = ", ".join(
         f"{totals[label][1]}/{sum(totals[label])} {label}" for _, label in MEASURES
     )
+    short = shortfalls(totals)
+    if short:
+        print(f"coverage gate FAILED ({summary} now): not every measure is fully covered")
+        for message in short:
+            print("  " + message)
+        print(
+            "All four measures are required at 100%, with no exclusions and no ignore lists: "
+            "write the test, or delete the code a test cannot reach."
+        )
+        return 1
     if fell:
         print(f"coverage ratchet FAILED ({summary} now, against the record)")
         for message in fell:
@@ -268,7 +305,7 @@ def main():
         print(
             "Coverage went up and the record did not follow. Run "
             "tools/coverage-ratchet.py --update and commit "
-            "tools/coverage-baseline.json in the same change."
+            "android/tools/coverage-baseline.json in the same change."
         )
         return 1
 
