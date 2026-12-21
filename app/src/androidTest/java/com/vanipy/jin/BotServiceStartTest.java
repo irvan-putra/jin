@@ -115,8 +115,50 @@ public class BotServiceStartTest {
       if (posted == null) SystemClock.sleep(200);
     }
     assertNotNull("the fixture mode posts its notification too", posted);
+    // A second start while the worker is alive re-posts the notification and starts nothing new.
+    ctx.startForegroundService(new Intent(ctx, BotService.class).putExtra("mode", "syncfixture"));
+    SystemClock.sleep(1500);
     String text = String.valueOf(posted.extras.getCharSequence(Notification.EXTRA_TEXT));
     assertTrue(
         "and says which mode is running: " + text, text.contains("offline transport fixture"));
+  }
+
+  @Test
+  public void aWorkerThatCannotStartLeavesTheReasonInTheLog() {
+    Context ctx = ctx();
+    InstrumentationRegistry.getInstrumentation()
+        .getUiAutomation()
+        .grantRuntimePermission(
+            ctx.getPackageName(), android.Manifest.permission.POST_NOTIFICATIONS);
+    Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+    launch.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
+    ctx.startActivity(launch);
+    SystemClock.sleep(3000);
+    ctx.stopService(new Intent(ctx, BotService.class));
+    SystemClock.sleep(1000);
+    File log = new File(ctx.getFilesDir(), "bot.log");
+    log.delete();
+
+    // An unknown mode is refused by the runtime, which is the failure the java side has to record.
+    ctx.startForegroundService(new Intent(ctx, BotService.class).putExtra("mode", "no-such-mode"));
+
+    String written = null;
+    long deadline = SystemClock.uptimeMillis() + TIMEOUT_MS;
+    while (SystemClock.uptimeMillis() < deadline && written == null) {
+      if (log.exists() && log.length() > 0) {
+        byte[] buf = new byte[(int) log.length()];
+        try (java.io.FileInputStream in = new java.io.FileInputStream(log)) {
+          int n = in.read(buf);
+          if (n > 0) written = new String(buf, 0, n, "UTF-8");
+        } catch (Exception e) {
+          // the runtime may still be appending; try again
+        }
+      }
+      if (written == null) SystemClock.sleep(200);
+    }
+    assertNotNull("a worker that failed must leave its reason behind", written);
+    assertTrue(
+        "the reason is the java side's record of the runtime's failure: " + written,
+        written.contains("java-side error (no-such-mode)"));
   }
 }

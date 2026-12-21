@@ -82,6 +82,21 @@ public class BotServiceModeTest {
   }
 
   @Test
+  public void anEmptyModeFallsBackToTheModeTheUserChose() {
+    RuntimeEnvironment.application
+        .getSharedPreferences("bot", 0)
+        .edit()
+        .putString("last_mode", "syncfixture")
+        .commit();
+
+    Service s = start(mode(""));
+
+    assertTrue(
+        "an empty extra is not a mode: " + postedText(s),
+        postedText(s).contains("offline transport fixture running"));
+  }
+
+  @Test
   public void aStaleStopFlagIsClearedBeforeTheWorkerStarts() throws Exception {
     File stop = new File(RuntimeEnvironment.application.getFilesDir(), "STOP");
     try (java.io.FileWriter w = new java.io.FileWriter(stop)) {
