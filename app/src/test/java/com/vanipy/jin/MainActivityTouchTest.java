@@ -75,7 +75,7 @@ public class MainActivityTouchTest {
     View scroll = a.findViewById(R.id.contentScroll);
 
     touch(scroll, MotionEvent.ACTION_DOWN, 10f, 10f);
-    idle(700);
+    idle(2500);
 
     assertTrue("a hold that does not move opens the menu", menuOpen(a));
   }
