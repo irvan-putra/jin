@@ -914,4 +914,66 @@ public class TransportProviderTest {
     assertTrue(r.getBoolean(TransportContract.K_OK));
     assertFalse("the partial upload is gone", part.exists());
   }
+
+  @Test
+  public void anAnswerThatCannotBeParsedLeavesTheCallerWithNoAnswer() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    botAlive();
+    respondOnce("this is not json");
+
+    Bundle r = call(provider, TransportContract.M_POLL, "0", null);
+
+    assertFalse(
+        "an unreadable answer is not a page of results", r.getBoolean(TransportContract.K_OK));
+    assertEquals(TransportContract.E_BOT_NOT_RUNNING, r.getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aSendTheRuntimeRefusesReportsItsReason() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    String handle = "aGFuZGxl";
+    grants.setChatScope(PKG, handle, "send", true);
+    botAlive();
+    respondOnce("{\"ok\":false,\"error\":\"RELAY_DOWN\"}");
+    Bundle meta = new Bundle();
+    meta.putString(
+        TransportContract.K_META,
+        "{\"chat\":\"" + handle + "\",\"text\":\"hi\",\"ts\":" + System.currentTimeMillis() + "}");
+
+    Bundle c = call(provider, TransportContract.M_COMMIT, "tok_refused1", meta);
+
+    assertFalse("a refused send is not a success", c.getBoolean(TransportContract.K_OK));
+    assertEquals(
+        "the runtime's own reason is passed on, not flattened",
+        "RELAY_DOWN",
+        c.getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aRequestThatCannotBeHandedOverFailsVisibly() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    String handle = "aGFuZGxl";
+    grants.setChatScope(PKG, handle, "send", true);
+    // Something already sits where the request file has to go, so the rename cannot happen.
+    java.io.File blocker =
+        new java.io.File(
+            RuntimeEnvironment.getApplication().getFilesDir(), "SYNC_REQ_tok_blocked1");
+    assertTrue(blocker.mkdirs());
+    Bundle meta = new Bundle();
+    meta.putString(
+        TransportContract.K_META,
+        "{\"chat\":\"" + handle + "\",\"text\":\"hi\",\"ts\":" + System.currentTimeMillis() + "}");
+
+    Bundle c = call(provider, TransportContract.M_COMMIT, "tok_blocked1", meta);
+
+    assertFalse(
+        "a request that never reached the runtime is not a success",
+        c.getBoolean(TransportContract.K_OK));
+    assertEquals(TransportContract.E_MALFORMED, c.getString(TransportContract.K_ERROR));
+    assertFalse(
+        "and no half-written request is left behind",
+        new java.io.File(
+                RuntimeEnvironment.getApplication().getFilesDir(), "SYNC_REQ_tok_blocked1.tmp")
+            .exists());
+  }
 }

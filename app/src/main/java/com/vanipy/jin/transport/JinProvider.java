@@ -312,8 +312,6 @@ public class JinProvider extends ContentProvider {
         return err(resp.optString("error", TransportContract.E_MALFORMED));
     }
 
-    private Bundle bridge(String method, String cursor) { return bridge(method, cursor, null); }
-
     private Bundle bridge(String method, String cursor, String pkg) {
         String id = "br" + System.currentTimeMillis() + "_" + (int) (Math.random() * 1e6);
         try {
