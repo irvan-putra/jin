@@ -1,8 +1,6 @@
-"""Migration bundle: secure phone-local handoff of the bot between Android
-packages (jin -> tindak). Reversible by design: export never
-deletes anything; import stages + verifies before committing.
+"""Encrypted checkpoint bundle for the hosted bot (server side only).
 
-Bundle = one .dcmig zip with exactly three members:
+A bundle is one zip with exactly three members:
   manifest.json   non-secret metadata + sha256 of both ENCRYPTED payloads
                   (never an address, never account content)
   account.backup  core export_backup output (a tar holding the SQLCipher-
@@ -13,16 +11,13 @@ Bundle = one .dcmig zip with exactly three members:
                   backup does NOT carry these (owner binding, chat list,
                   op history live only here)
 
-One transfer code protects everything. The code is 32 random bytes,
-base64url (44 chars), generated on-device at export time, shown once in
-the app UI and handed over by the user (same-device clipboard or typing) -
-never logged, never sent through a chat, never inside the bundle.
-
-Key separation (one code, three distinct uses):
+One operator-held code protects everything. Key separation (one code,
+three distinct uses):
   - core SQLCipher passphrase = the code itself (required by import_backup)
   - state cipher key  = SHA-256(code | STATE_DOMAIN), Fernet
   - backup wrap key   = SHA-256(code | WRAP_DOMAIN), Fernet
-So the two ciphers never share raw key material.
+So the two ciphers never share raw key material. The code comes from the
+environment (JIN_TRANSFER_CODE) and is never logged.
 
 Grounding (chatmail core v2.69.0 src/imex.rs):
   - export_backup(context, dir, passphrase): destination is a DIRECTORY;
@@ -33,6 +28,9 @@ Grounding (chatmail core v2.69.0 src/imex.rs):
   - import_backup(path, passphrase) restores into a FRESH account.
   - Blobs inside the backup tar are not individually encrypted; that is
     why the whole tar is Fernet-wrapped here.
+
+The manifest format tag and the two domain strings are the on-disk contract
+of bundles already stored in the state database, so they are unchanged.
 """
 
 import base64
@@ -41,7 +39,6 @@ import io
 import json
 import os
 import re
-import secrets
 import shutil
 import tarfile
 import time
@@ -50,7 +47,6 @@ import zipfile
 FORMAT = "dcmig/1"
 STATE_DOMAIN = b"|jin-migration-state-v1"
 WRAP_DOMAIN = b"|jin-migration-wrap-v1"
-RESULT_FILE = "EXPORT_RESULT"     # json {bundle, code} or {error}; UI reads+deletes
 STAGING_DIR = ".import-staging"
 BACKUP_TMP = ".import-backup.tmp"
 _STATE_NAMES = ("bot_state.json",)
@@ -58,13 +54,8 @@ _STATE_GLOB = re.compile(r"^ops-\d+\.db$")
 _SAFE_MEMBER = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
-class MigrationError(Exception):
+class BundleError(Exception):
     pass
-
-
-def generate_transfer_code():
-    """32 random bytes, urlsafe-base64 (44 chars); valid Fernet key shape."""
-    return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
 
 
 def _fernet(code, domain):
@@ -73,7 +64,7 @@ def _fernet(code, domain):
         raw = hashlib.sha256(code.encode("ascii") + domain).digest()
         return Fernet(base64.urlsafe_b64encode(raw))
     except Exception:
-        raise MigrationError("malformed transfer code")
+        raise BundleError("malformed transfer code")
 
 
 def _encrypt(code, domain, payload):
@@ -83,10 +74,10 @@ def _encrypt(code, domain, payload):
 def _decrypt(code, domain, blob):
     try:
         return _fernet(code, domain).decrypt(blob)
-    except MigrationError:
+    except BundleError:
         raise
     except Exception:
-        raise MigrationError("wrong transfer code or corrupt payload")
+        raise BundleError("wrong transfer code or corrupt payload")
 
 
 def _sha256(b):
@@ -97,7 +88,7 @@ def _sha256(b):
 
 def state_members(files_dir):
     """Only the bot's own persisted state. Excludes: accounts/ (core backup
-    carries it), logs, invite files (bearer QRs), marker files, results."""
+    carries it), logs, invite files (bearer QRs), marker files."""
     names = [n for n in _STATE_NAMES
              if os.path.isfile(os.path.join(files_dir, n))]
     for n in sorted(os.listdir(files_dir)):
@@ -124,7 +115,7 @@ def stage_state(tar_bytes, staging_dir):
         members = tar.getmembers()
         for m in members:
             if not m.isfile() or not _SAFE_MEMBER.match(m.name):
-                raise MigrationError("unsafe member in state archive: %r" % m.name)
+                raise BundleError("unsafe member in state archive: %r" % m.name)
         for m in members:
             src = tar.extractfile(m)
             with open(os.path.join(staging_dir, m.name), "wb") as dst:
@@ -135,7 +126,7 @@ def stage_state(tar_bytes, staging_dir):
             with open(st) as f:
                 json.load(f)
         except Exception:
-            raise MigrationError("staged bot_state.json does not parse")
+            raise BundleError("staged bot_state.json does not parse")
 
 
 def commit_state(staging_dir, files_dir):
@@ -162,7 +153,7 @@ def commit_state(staging_dir, files_dir):
                 os.replace(bak, dst)
             except OSError:
                 pass
-        raise MigrationError("commit failed; previous files restored")
+        raise BundleError("commit failed; previous files restored")
     for dst, bak in backups:
         try:
             os.unlink(bak)
@@ -173,9 +164,8 @@ def commit_state(staging_dir, files_dir):
 
 # -- bundle ------------------------------------------------------------------
 
-def build_bundle(backup_path, files_dir, out_path, code=None):
-    """Wrap core backup + bot state into one .dcmig zip. Returns (path, code)."""
-    code = code or generate_transfer_code()
+def build_bundle(backup_path, files_dir, out_path, code):
+    """Wrap a core backup + bot state into one bundle zip. Returns (path, code)."""
     with open(backup_path, "rb") as f:
         backup_raw = f.read()
     wrapped = _encrypt(code, WRAP_DOMAIN, backup_raw)
@@ -201,101 +191,41 @@ def parse_bundle(path):
         with zipfile.ZipFile(path) as z:
             names = set(z.namelist())
             if names != {"manifest.json", "account.backup", "state.bin"}:
-                raise MigrationError("not a migration bundle (members %s)"
-                                     % sorted(names))
+                raise BundleError("not a checkpoint bundle (members %s)"
+                                  % sorted(names))
             manifest = json.loads(z.read("manifest.json"))
             backup = z.read("account.backup")
             blob = z.read("state.bin")
-    except MigrationError:
+    except BundleError:
         raise
     except Exception as e:
-        raise MigrationError("unreadable bundle: %s" % e)
+        raise BundleError("unreadable bundle: %s" % e)
     if manifest.get("format") != FORMAT:
-        raise MigrationError("unsupported bundle format %r" % manifest.get("format"))
+        raise BundleError("unsupported bundle format %r" % manifest.get("format"))
     if _sha256(backup) != manifest.get("backup_sha256"):
-        raise MigrationError("account.backup payload corrupted (hash mismatch)")
+        raise BundleError("account.backup payload corrupted (hash mismatch)")
     if _sha256(blob) != manifest.get("state_sha256"):
-        raise MigrationError("state.bin payload corrupted (hash mismatch)")
+        raise BundleError("state.bin payload corrupted (hash mismatch)")
     return {"manifest": manifest, "backup": backup, "state_blob": blob}
 
 
-# -- export (scratch side; service mode "export") ----------------------------
+# -- restore (fresh container boot) ------------------------------------------
 
-def export_migration(native_lib_dir, files_dir, out_dir):
-    """Export the configured account + bot state. Requires the live service
-    STOPPED (consistent quiescent DB). Writes RESULT_FILE for the activity;
-    the transfer code is written there (app-private) and NEVER logged."""
-    # Lazy: bot_runtime imports this module for the export service mode.
-    from bot_runtime import RUN_LOCK, _rpc, _account, load_state
-    result = os.path.join(files_dir, RESULT_FILE)
-    try:
-        os.unlink(result)
-    except FileNotFoundError:
-        pass
-    try:
-        if os.path.exists(os.path.join(files_dir, RUN_LOCK)):
-            raise MigrationError("live service still running - stop it first "
-                                 "(activity does this before starting export)")
-        st = load_state(files_dir)
-        if not st.get("provisioned"):
-            raise MigrationError("bot not provisioned - nothing to export")
-        if os.path.isdir(out_dir):
-            shutil.rmtree(out_dir)
-        os.makedirs(out_dir)
-        rpc, dc = _rpc(native_lib_dir, files_dir)
-        try:
-            acct = _account(dc)
-            code = generate_transfer_code()
-            # Destination is a DIRECTORY; core picks the backup filename and
-            # encrypts the database with this passphrase (SQLCipher).
-            acct.export_backup(out_dir, code)
-        finally:
-            rpc.close()
-        produced = [n for n in os.listdir(out_dir)
-                    if os.path.isfile(os.path.join(out_dir, n))]
-        if not produced:
-            raise MigrationError("core produced no backup file")
-        backup_path = os.path.join(
-            out_dir, max(produced,
-                         key=lambda n: os.path.getmtime(os.path.join(out_dir, n))))
-        bundle_path = os.path.join(out_dir, "jin-migration.dcmig")
-        build_bundle(backup_path, files_dir, bundle_path, code)
-        # The raw backup tar (plaintext blobs) must not linger on disk.
-        os.unlink(backup_path)
-        with open(result + ".tmp", "w") as f:
-            json.dump({"bundle": bundle_path, "code": code}, f)
-        os.replace(result + ".tmp", result)
-        return bundle_path
-    except Exception as e:
-        err = {"error": str(e)}
-        try:
-            with open(result + ".tmp", "w") as f:
-                json.dump(err, f)
-            os.replace(result + ".tmp", result)
-        except OSError:
-            pass
-        raise
-
-
-# -- import (tindak side) ------------------------------------------------------
-
-def import_migration(native_lib_dir, files_dir, bundle_path, code,
-                     _rpc_factory=None):
+def restore_bundle(files_dir, bundle_path, code, rpc_factory):
     """Verify -> decrypt -> stage -> import account -> verify identity ->
     commit state. Any failure before commit leaves the install untouched;
     a failed account import removes the half-imported account."""
-    from bot_runtime import _account_addr, _rpc, save_state
+    from bot_runtime import _account_addr, save_state
     parsed = parse_bundle(bundle_path)
     backup_raw = _decrypt(code, WRAP_DOMAIN, parsed["backup"])
     state_tar = _decrypt(code, STATE_DOMAIN, parsed["state_blob"])
     staging = os.path.join(files_dir, STAGING_DIR)
-    open_rpc = _rpc_factory or _rpc
-    rpc, dc = open_rpc(native_lib_dir, files_dir)
+    rpc, dc = rpc_factory(None, files_dir)
     acct = None
     tmp = os.path.join(files_dir, BACKUP_TMP)
     try:
         if [a for a in dc.get_all_accounts() if a.is_configured()]:
-            raise MigrationError(
+            raise BundleError(
                 "this install already has a configured bot account - "
                 "refusing to overwrite it")
         stage_state(state_tar, staging)
@@ -309,10 +239,10 @@ def import_migration(native_lib_dir, files_dir, bundle_path, code,
             f.write(backup_raw)
         acct.import_backup(tmp, code)
         if not acct.is_configured():
-            raise MigrationError("import left the account unconfigured")
+            raise BundleError("import left the account unconfigured")
         addr = _account_addr(acct)
         if staged_addr and addr and staged_addr != addr:
-            raise MigrationError(
+            raise BundleError(
                 "identity mismatch: state belongs to a different bot address")
     except Exception:
         if acct is not None:

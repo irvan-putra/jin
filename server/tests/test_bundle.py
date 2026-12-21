@@ -1,15 +1,17 @@
-"""Desktop-host tests for migration.py (no core, no network).
+"""No-network tests for the checkpoint bundle (bundle.py).
 
 The core RPC legs (export_backup / import_backup against a live account)
-are exercised on-device only; everything up to and around them is covered
-here: bundle structure, hash verification, encryption, wrong-code and
-tamper refusal, state include/exclude rules, staging safety, atomic commit,
-and import failure preservation (with a fake rpc factory).
+need a real core; everything up to and around them is covered here: bundle
+structure, hash verification, encryption, wrong-code and tamper refusal,
+state include/exclude rules, staging safety, atomic commit, and restore
+failure preservation (with a fake rpc factory).
 """
 
+import base64
 import io
 import json
 import os
+import secrets
 import shutil
 import sys
 import tarfile
@@ -17,9 +19,14 @@ import tempfile
 import unittest
 import zipfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "..", "app"))
 
-import migration as M
+import bundle as M
+
+def _code():
+    return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
+
 
 MARK_STATE = "STATE-MARKER-7f3c2e1a"
 MARK_DB = "PRIVATE-DB-MARKER-9b04d2"
@@ -35,7 +42,7 @@ def _files_dir():
             f.write(("ops-store-%d-" % cid).encode() + b"\x00\x01")
     # things that must NOT travel:
     for n in ("bot.log", "invite.svg", "invite.txt", "validation.log",
-              "STOP", "RUNNING", "INVITE_REQ", "INVITE_DONE", M.RESULT_FILE):
+              "STOP", "RUNNING", "INVITE_REQ", "INVITE_DONE"):
         with open(os.path.join(d, n), "w") as f:
             f.write("secret-%s" % n)
     os.makedirs(os.path.join(d, "accounts"))
@@ -47,18 +54,6 @@ def _fake_backup(d):
     with open(p, "wb") as f:
         f.write(b"fake-tar:" + MARK_DB.encode() + b":" + os.urandom(64))
     return p
-
-
-class TestCode(unittest.TestCase):
-    def test_code_shape(self):
-        c = M.generate_transfer_code()
-        self.assertEqual(len(c), 44)
-        self.assertRegex(c, r"^[A-Za-z0-9_-]+={0,2}$")
-        M._fernet(c, M.STATE_DOMAIN)  # must be a valid Fernet key source
-
-    def test_codes_unique(self):
-        self.assertNotEqual(M.generate_transfer_code(),
-                            M.generate_transfer_code())
 
 
 class TestStateArchive(unittest.TestCase):
@@ -90,7 +85,7 @@ class TestStateArchive(unittest.TestCase):
                 tar.addfile(info, io.BytesIO(payload))
             stage = tempfile.mkdtemp(prefix="mig-bad-")
             try:
-                with self.assertRaises(M.MigrationError, msg=bad):
+                with self.assertRaises(M.BundleError, msg=bad):
                     M.stage_state(buf.getvalue(), stage)
             finally:
                 shutil.rmtree(stage, True)
@@ -101,10 +96,11 @@ class TestBundle(unittest.TestCase):
         self.d = _files_dir()
         self.addCleanup(shutil.rmtree, self.d, True)
         self.backup = _fake_backup(self.d)
+        self.code = _code()
 
     def _build(self):
         out = os.path.join(self.d, "out.dcmig")
-        return M.build_bundle(self.backup, self.d, out)
+        return M.build_bundle(self.backup, self.d, out, self.code)
 
     def test_roundtrip_and_no_plaintext(self):
         out, code = self._build()
@@ -129,11 +125,11 @@ class TestBundle(unittest.TestCase):
     def test_wrong_code(self):
         out, _ = self._build()
         parsed = M.parse_bundle(out)
-        with self.assertRaises(M.MigrationError):
-            M._decrypt(M.generate_transfer_code(), M.STATE_DOMAIN,
+        with self.assertRaises(M.BundleError):
+            M._decrypt(_code(), M.STATE_DOMAIN,
                        parsed["state_blob"])
-        with self.assertRaises(M.MigrationError):
-            M._decrypt(M.generate_transfer_code(), M.WRAP_DOMAIN,
+        with self.assertRaises(M.BundleError):
+            M._decrypt(_code(), M.WRAP_DOMAIN,
                        parsed["backup"])
 
     def test_tamper_payload(self):
@@ -146,7 +142,7 @@ class TestBundle(unittest.TestCase):
             z.writestr("manifest.json", json.dumps(parsed["manifest"]))
             z.writestr("account.backup", parsed["backup"])
             z.writestr("state.bin", bytes(blob))
-        with self.assertRaises(M.MigrationError):
+        with self.assertRaises(M.BundleError):
             M.parse_bundle(tmp)
 
     def test_tamper_manifest(self):
@@ -158,7 +154,7 @@ class TestBundle(unittest.TestCase):
             z.writestr("manifest.json", json.dumps(man))
             z.writestr("account.backup", parsed["backup"])
             z.writestr("state.bin", parsed["state_blob"])
-        with self.assertRaises(M.MigrationError):
+        with self.assertRaises(M.BundleError):
             M.parse_bundle(tmp)
 
     def test_wrong_format(self):
@@ -170,7 +166,7 @@ class TestBundle(unittest.TestCase):
             z.writestr("manifest.json", json.dumps(man))
             z.writestr("account.backup", parsed["backup"])
             z.writestr("state.bin", parsed["state_blob"])
-        with self.assertRaises(M.MigrationError):
+        with self.assertRaises(M.BundleError):
             M.parse_bundle(tmp)
 
 
@@ -190,7 +186,7 @@ class TestCommit(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(dst, "ops-5.db")))
         self.assertFalse(os.path.exists(self.staging))
 
-    def test_commit_replaces_and_cleans_backup(self):
+    def test_commit_replaces_and_cleans_staged_copy(self):
         with open(os.path.join(self.d, "bot_state.json"), "w") as f:
             f.write('{"old": true}')
         M.commit_state(self.staging, self.d)
@@ -204,7 +200,7 @@ class TestCommit(unittest.TestCase):
             f.write('{"old": true}')
         os.chmod(self.d, 0o555)  # no writes in the dir -> every replace fails
         try:
-            with self.assertRaises(M.MigrationError):
+            with self.assertRaises(M.BundleError):
                 M.commit_state(self.staging, self.d)
         finally:
             os.chmod(self.d, 0o755)
@@ -258,16 +254,17 @@ class _FakeRpc:
         pass
 
 
-class TestImportFlow(unittest.TestCase):
-    """Import with a fake RPC layer: proves ordering, refusal, identity
+class TestRestoreFlow(unittest.TestCase):
+    """Restore with a fake RPC layer: proves ordering, refusal, identity
     check and failure preservation without a core."""
 
     def setUp(self):
         self.src = _files_dir()
         self.addCleanup(shutil.rmtree, self.src, True)
         self.backup = _fake_backup(self.src)
-        self.bundle, self.code = M.build_bundle(
-            self.backup, self.src, os.path.join(self.src, "out.dcmig"))
+        self.code = _code()
+        self.bundle, _ = M.build_bundle(
+            self.backup, self.src, os.path.join(self.src, "out.dcmig"), self.code)
         self.dst = tempfile.mkdtemp(prefix="mig-dst-")
         self.addCleanup(shutil.rmtree, self.dst, True)
 
@@ -276,8 +273,8 @@ class TestImportFlow(unittest.TestCase):
 
     def test_happy_path(self):
         dc = _FakeDC([])
-        addr = M.import_migration("nl", self.dst, self.bundle, self.code,
-                                  _rpc_factory=self._factory(dc))
+        addr = M.restore_bundle(self.dst, self.bundle, self.code,
+                                self._factory(dc))
         self.assertEqual(addr, "bot@example.test")
         with open(os.path.join(self.dst, "bot_state.json")) as f:
             st = json.load(f)
@@ -288,18 +285,17 @@ class TestImportFlow(unittest.TestCase):
 
     def test_wrong_code_mutates_nothing(self):
         dc = _FakeDC([])
-        with self.assertRaises(M.MigrationError):
-            M.import_migration("nl", self.dst, self.bundle,
-                               M.generate_transfer_code(),
-                               _rpc_factory=self._factory(dc))
+        with self.assertRaises(M.BundleError):
+            M.restore_bundle(self.dst, self.bundle,
+                            _code(), self._factory(dc))
         self.assertEqual(os.listdir(self.dst), [])
         self.assertEqual(dc.get_all_accounts(), [])
 
     def test_refuses_existing_configured_account(self):
         dc = _FakeDC([_FakeAccount(configured=True)])
-        with self.assertRaises(M.MigrationError):
-            M.import_migration("nl", self.dst, self.bundle, self.code,
-                               _rpc_factory=self._factory(dc))
+        with self.assertRaises(M.BundleError):
+            M.restore_bundle(self.dst, self.bundle, self.code,
+                            self._factory(dc))
         # no bot files may land and no account may be added:
         self.assertFalse(os.path.exists(os.path.join(self.dst, "bot_state.json")))
         self.assertEqual(len(dc.get_all_accounts()), 1)
@@ -316,8 +312,8 @@ class TestImportFlow(unittest.TestCase):
                 return a
         dc = BadDC([])
         with self.assertRaises(RuntimeError):
-            M.import_migration("nl", self.dst, self.bundle, self.code,
-                               _rpc_factory=self._factory(dc))
+            M.restore_bundle(self.dst, self.bundle, self.code,
+                            self._factory(dc))
         self.assertTrue(dc.get_all_accounts()[0].removed)
         self.assertFalse(os.path.exists(os.path.join(self.dst, "bot_state.json")))
         self.assertFalse(os.path.exists(os.path.join(self.dst, M.BACKUP_TMP)))

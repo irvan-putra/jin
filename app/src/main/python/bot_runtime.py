@@ -1680,15 +1680,6 @@ def service_entry(native_lib_dir, files_dir, mode):
             # CI-only live-relay sign-in proof; see live_relay.py.
             import live_relay
             live_relay.run(native_lib_dir, files_dir)
-        elif mode == "export":
-            # Activity stops the live service first; the quiescent DB is
-            # exported here. The transfer code goes ONLY to EXPORT_RESULT
-            # (app-private, read+deleted by the activity) - never logged.
-            import migration
-            path = migration.export_migration(
-                native_lib_dir, files_dir,
-                os.path.join(files_dir, "export-out"))
-            log.info("EXPORT DONE bundle=%s (transfer code not logged)", path)
         else:
             raise ValueError("unknown mode %r" % mode)
     except Exception as e:

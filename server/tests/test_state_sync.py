@@ -2,9 +2,9 @@
 
 The core account side is faked (a .tar file producer); what is pinned here
 is the bundle pipeline: live-safe sqlite copies, encryption round trip,
-bundle versioning in the db, and restore via migration.import_migration
-with its own _rpc_factory seam. Real core backup/import is covered only by
-the phone app's migration tests and a live deploy check.
+bundle versioning in the db, and restore via bundle.restore_bundle with its
+own rpc_factory seam. Real core backup/import is covered only by a live
+deploy check.
 """
 import base64
 import io
@@ -19,8 +19,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "app"))
+import bundle  # noqa: E402
 import db as dbmod  # noqa: E402
-import migration  # noqa: E402
 import state_sync  # noqa: E402
 
 CODE = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
@@ -73,8 +73,8 @@ class StateSyncTest(unittest.TestCase):
         tmp = os.path.join(self.tmp, "b.dcmig")
         with open(tmp, "wb") as f:
             f.write(row)
-        parsed = migration.parse_bundle(tmp)
-        state_tar = migration._decrypt(CODE, migration.STATE_DOMAIN,
+        parsed = bundle.parse_bundle(tmp)
+        state_tar = bundle._decrypt(CODE, bundle.STATE_DOMAIN,
                                        parsed["state_blob"])
         names = tarfile.open(fileobj=io.BytesIO(state_tar),
                              mode="r:gz").getnames()

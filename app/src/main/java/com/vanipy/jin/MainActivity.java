@@ -1,8 +1,6 @@
 package com.vanipy.jin;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
@@ -76,10 +74,6 @@ public class MainActivity extends Activity {
         findViewById(R.id.menuPairBidik).setOnClickListener(v -> {
             drawer.closeDrawer(GravityCompat.START);
             showPairBidikDialog();
-        });
-        findViewById(R.id.menuExport).setOnClickListener(v -> {
-            drawer.closeDrawer(GravityCompat.START);
-            startExportFlow();
         });
 
         try {
@@ -390,132 +384,6 @@ public class MainActivity extends Activity {
         startForegroundService(i);
     }
 
-    // ---- export flow (jin -> tindak migration) --------------------------
-    private static final int REQ_SAVE_BUNDLE = 42;
-    private String pendingBundlePath = null;
-
-    private void startExportFlow() {
-        File stf = new File(getFilesDir(), "bot_state.json");
-        String js = stf.exists() ? read(stf) : "";
-        boolean prov = false;
-        try { prov = new JSONObject(js).optBoolean("provisioned", false); } catch (Exception ignored) {}
-        if (!prov) {
-            Toast.makeText(this, "Create the bot account first", Toast.LENGTH_LONG).show();
-            return;
-        }
-        new android.app.AlertDialog.Builder(this)
-            .setTitle("Export bot for tindak")
-            .setMessage("This pauses the live bot and writes ONE protected bundle holding the bot's Delta Chat account AND its owner/chat state, both encrypted with a one-time transfer code shown next.\n\nKeep the bundle file and the code private: together they ARE the bot. You pick where the file goes and copy the code yourself; nothing is sent anywhere.\n\nThe live bot stays paused until the import finishes in tindak (or start the bot again here to resume it).")
-            .setPositiveButton("Export", (d, w) -> runExportAfterStop())
-            .setNegativeButton("Cancel", null)
-            .show();
-    }
-
-    private void runExportAfterStop() {
-        getSharedPreferences("bot", MODE_PRIVATE).edit().putString("last_mode", "").apply();
-        stopService(new Intent(this, BotService.class));
-        Toast.makeText(this, "Pausing the live bot...", Toast.LENGTH_SHORT).show();
-        final long t0 = System.currentTimeMillis();
-        final Runnable[] poll = new Runnable[1];
-        poll[0] = new Runnable() { public void run() {
-            if (!new File(getFilesDir(), "RUNNING").exists()) {
-                new File(getFilesDir(), "EXPORT_RESULT").delete();
-                startMode("export");
-                pollExportResult(System.currentTimeMillis());
-            } else if (System.currentTimeMillis() - t0 < 15000) {
-                handler.postDelayed(poll[0], 500);
-            } else {
-                Toast.makeText(MainActivity.this, "Live bot did not stop in time - stop the bot, then retry", Toast.LENGTH_LONG).show();
-            }
-        }};
-        handler.postDelayed(poll[0], 500);
-    }
-
-    private void pollExportResult(final long t0) {
-        final Runnable[] poll = new Runnable[1];
-        poll[0] = new Runnable() { public void run() {
-            File res = new File(getFilesDir(), "EXPORT_RESULT");
-            if (res.exists()) {
-                // Export done: leave no persisted mode so a START_STICKY
-                // restart does not silently re-run the export.
-                getSharedPreferences("bot", MODE_PRIVATE).edit().putString("last_mode", "").apply();
-                try {
-                    JSONObject r = new JSONObject(read(res));
-                    String err = r.optString("error", "");
-                    if (!err.isEmpty()) {
-                        res.delete();
-                        new android.app.AlertDialog.Builder(MainActivity.this)
-                            .setTitle("Export failed")
-                            .setMessage(err + "\n\nThe live bot will restart.")
-                            .setPositiveButton("OK", (d, w) -> startMode("live"))
-                            .show();
-                    } else {
-                        pendingBundlePath = r.getString("bundle");
-                        showTransferCode(r.getString("code"));
-                    }
-                } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "Export result unreadable: " + e, Toast.LENGTH_LONG).show();
-                }
-                return;
-            }
-            if (System.currentTimeMillis() - t0 < 120000) {
-                handler.postDelayed(poll[0], 1000);
-            } else {
-                Toast.makeText(MainActivity.this, "Export timed out - resuming the live bot", Toast.LENGTH_LONG).show();
-                startMode("live");
-            }
-        }};
-        handler.postDelayed(poll[0], 1000);
-    }
-
-    private void showTransferCode(final String code) {
-        TextView tv = new TextView(this);
-        tv.setText(code);
-        tv.setTextIsSelectable(true);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
-        tv.setPadding(pad, pad, pad, pad);
-        new android.app.AlertDialog.Builder(this)
-            .setTitle("1/2: one-time transfer code")
-            .setMessage("Enter this code in tindak's import screen. It protects the bot's whole identity - never send it through a chat.")
-            .setView(tv)
-            .setNeutralButton("Copy code", (d, w) -> { copyCode(code); showTransferCode(code); })
-            .setPositiveButton("Next", (d, w) -> showSaveStep(code))
-            .setNegativeButton("Abort + resume bot", (d, w) -> abortExport())
-            .show();
-    }
-
-    private void showSaveStep(final String code) {
-        new android.app.AlertDialog.Builder(this)
-            .setTitle("2/2: save the bundle file")
-            .setMessage("Choose where the .dcmig bundle is written (Downloads is fine). You will pick this file in tindak's import screen.")
-            .setPositiveButton("Choose location", (d, w) -> {
-                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
-                i.setType("application/octet-stream");
-                i.putExtra(Intent.EXTRA_TITLE, "jin-bot-export.dcmig");
-                startActivityForResult(i, REQ_SAVE_BUNDLE);
-            })
-            .setNegativeButton("Abort + resume bot", (d, w) -> abortExport())
-            .show();
-    }
-
-    private void copyCode(String code) {
-        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        ClipData clip = ClipData.newPlainText("tindak migration code", code);
-        if (Build.VERSION.SDK_INT >= 33) {
-            android.os.PersistableBundle b = new android.os.PersistableBundle();
-            b.putBoolean("android.content.extra.IS_SENSITIVE", true);
-            clip.getDescription().setExtras(b);
-        }
-        cm.setPrimaryClip(clip);
-        Toast.makeText(this, "Code copied (marked sensitive)", Toast.LENGTH_SHORT).show();
-    }
-
-    private void abortExport() {
-        new File(getFilesDir(), "EXPORT_RESULT").delete();
-        startMode("live");
-    }
-
     // ---- publish flow (app-side only: the runtime refuses chat-originated publishing) ----
     private static final int REQ_PICK_XDC = 43;
     private String pendingPublishSha = null;
@@ -695,27 +563,6 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Could not read the picked file: " + e, Toast.LENGTH_LONG).show();
             }
             return;
-        }
-        if (requestCode != REQ_SAVE_BUNDLE) return;
-        if (resultCode != RESULT_OK || data == null || data.getData() == null || pendingBundlePath == null) {
-            Toast.makeText(this, "Bundle not saved - export result kept, you can save again", Toast.LENGTH_LONG).show();
-            return;
-        }
-        try {
-            InputStream in = new FileInputStream(pendingBundlePath);
-            FileOutputStream out = (FileOutputStream) getContentResolver().openOutputStream(data.getData());
-            byte[] buf = new byte[65536];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            out.close(); in.close();
-            new File(getFilesDir(), "EXPORT_RESULT").delete();
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Bundle saved")
-                .setMessage("In tindak: choose 'Import bot backup', pick this file, enter the transfer code.\n\nThe live bot here stays PAUSED. Only uninstall this app after tindak shows the bot running with the same address. Starting the bot again here resumes it if you abort the migration.")
-                .setPositiveButton("OK", null)
-                .show();
-        } catch (Exception e) {
-            Toast.makeText(this, "Save failed: " + e, Toast.LENGTH_LONG).show();
         }
     }
 

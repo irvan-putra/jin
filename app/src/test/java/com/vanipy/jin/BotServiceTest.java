@@ -89,8 +89,6 @@ public class BotServiceTest {
     service.onStartCommand(mode("provision"), 0, 1);
     assertEquals("creating bot account", label(service));
 
-    service.onStartCommand(mode("export"), 0, 1);
-    assertEquals("exporting bot for tindak", label(service));
   }
 
   @Test

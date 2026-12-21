@@ -1,16 +1,15 @@
 """Checkpoint/restore of the full bot state to the state database.
 
-One bundle = migration.py's proven .dcmig (core account backup + bot state,
-Fernet-wrapped under the operator-held transfer code). Bundles are versioned
-rows in the state database (jin_bundles), so a fresh container boots from
-the newest row, and a bounded tail of older rows survives a bad checkpoint.
+One bundle = bundle.py's zip (core account backup + bot state, Fernet-
+wrapped under the operator-held transfer code). Bundles are versioned rows
+in the state database (jin_bundles), so a fresh container boots from the
+newest row, and a bounded tail of older rows survives a bad checkpoint.
 
-Live-safety: the phone export paused the bot first, so migration.py's
-build_state_tar reads quiescent files. Here the bot KEEPS RUNNING during
-interval checkpoints, so ops-*.db files are copied through sqlite's online
-backup API before tarring (torn page images otherwise). The core account
-backup is exported by the core itself (acct.export_backup), which is
-consistent while running - same call DeltaChat desktop makes.
+Live-safety: the bot KEEPS RUNNING during interval checkpoints, so
+ops-*.db files are copied through sqlite's online backup API before
+tarring (torn page images otherwise). The core account backup is exported
+by the core itself (acct.export_backup), which is consistent while running
+- same call DeltaChat desktop makes.
 
 The transfer code comes from the environment and is never logged.
 """
@@ -23,7 +22,7 @@ import tarfile
 import tempfile
 import time
 
-import migration
+import bundle
 
 log = logging.getLogger("jin.state_sync")
 
@@ -31,14 +30,14 @@ BUNDLE_TMP = ".checkpoint-bundle.tmp"
 
 
 def _safe_state_tar(files_dir):
-    """migration.build_state_tar with sqlite-online-backup copies of *.db.
+    """bundle.build_state_tar with sqlite-online-backup copies of *.db.
 
     Every *.db member is first duplicated via the sqlite backup API into a
     temp file, so the tar never contains a half-written page image. Non-db
     members (bot_state.json) are small and written atomically by their
     writers, so they are read directly.
     """
-    members = migration.state_members(files_dir)
+    members = bundle.state_members(files_dir)
     tmp = tempfile.mkdtemp(prefix="jin-statetar-")
     try:
         buf = io.BytesIO()
@@ -74,21 +73,20 @@ def checkpoint(files_dir, acct, db, code, keep=3):
     """Export account + state, encrypt, store as a new bundle row.
 
     Returns a stats dict (never contains the code or payload bytes).
-    The live-safe tar builder is swapped into migration.build_bundle only
-    for the duration of this call so other consumers of migration.py (and
-    its tests, which use fake non-sqlite ops files) keep the stock
-    behavior."""
+    The live-safe tar builder is swapped into bundle.build_bundle only for
+    the duration of this call so other consumers of bundle.py (and its
+    tests, which use fake non-sqlite ops files) keep the stock behavior."""
     tmp = tempfile.mkdtemp(prefix="jin-checkpoint-")
-    orig_tar = migration.build_state_tar
-    migration.build_state_tar = _safe_state_tar
+    orig_tar = bundle.build_state_tar
+    bundle.build_state_tar = _safe_state_tar
     try:
         acct.export_backup(tmp, code)
         produced = [n for n in os.listdir(tmp) if n.endswith(".tar")]
         if len(produced) != 1:
-            raise migration.MigrationError(
+            raise bundle.BundleError(
                 "core backup produced %s in %s" % (produced or "nothing", tmp))
         bundle_path = os.path.join(tmp, "bundle.dcmig")
-        migration.build_bundle(os.path.join(tmp, produced[0]), files_dir,
+        bundle.build_bundle(os.path.join(tmp, produced[0]), files_dir,
                                bundle_path, code=code)
         with open(bundle_path, "rb") as f:
             data = f.read()
@@ -99,7 +97,7 @@ def checkpoint(files_dir, acct, db, code, keep=3):
                  stats["bytes"], digest[:12], stats["kept"])
         return stats
     finally:
-        migration.build_state_tar = orig_tar
+        bundle.build_state_tar = orig_tar
         shutil.rmtree(tmp, ignore_errors=True)
 
 
@@ -115,8 +113,7 @@ def restore(files_dir, db, code, rpc_factory):
         path = os.path.join(tmp, "bundle.dcmig")
         with open(path, "wb") as f:
             f.write(latest["bytes"])
-        migration.import_migration(None, files_dir, path, code,
-                                   _rpc_factory=rpc_factory)
+        bundle.restore_bundle(files_dir, path, code, rpc_factory)
         log.info("restored bundle id %s (created %s)",
                  latest["id"], time.ctime(latest["created_at"]))
         return True
@@ -126,7 +123,7 @@ def restore(files_dir, db, code, rpc_factory):
 
 def dirty_since(files_dir, since_ts):
     """True when any state member changed after since_ts (mtime-based)."""
-    for name in migration.state_members(files_dir):
+    for name in bundle.state_members(files_dir):
         try:
             if os.path.getmtime(os.path.join(files_dir, name)) > since_ts:
                 return True
