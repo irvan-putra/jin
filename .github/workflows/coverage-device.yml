@@ -1,0 +1,122 @@
+# Instrumented coverage: the half of the app no JVM test can reach.
+#
+# The content provider, the boot receiver and the transport package answer to the system, so they
+# are measured on a device and merged with the unit tests' coverage by :app:mergedCoverageReport.
+# The gate over that report is the last step: a ratchet on all four measures, with its baseline in
+# tools/coverage-baseline.json.
+#
+# Manual trigger only. No secrets, contents: read.
+name: coverage-device
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One group per ref: a shared group let a dispatch on one branch cancel the run on another.
+concurrency:
+  group: jin-coverage-device-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.10'
+      - name: Expose Chaquopy build Python
+        run: echo "CHAQUOPY_BUILD_PYTHON=$pythonLocation/bin/python" >> "$GITHUB_ENV"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Enable KVM (hardware acceleration) or stop
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+          test -w /dev/kvm || { echo 'KVM unavailable to this job; refusing a silent TCG run' >&2; exit 1; }
+      - name: Instrumented run under coverage, then the merged report
+        uses: reactivecircus/android-emulator-runner@9b78b339fcface67c267bcf3f3af3fd5430c6401 # v2.33.0
+        with:
+          api-level: 34
+          # google_apis API34 x86_64 images ship ARM->x86 translation, which is how this
+          # arm64-only APK runs here; the default AOSP image does not advertise arm64 support.
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 4096
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: sh tools/device-coverage.sh
+      - name: Merged coverage by class
+        if: always()
+        run: |
+          python3 - <<'SUMMARY'
+          import xml.etree.ElementTree as ET
+
+          report = "app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml"
+          root = ET.parse(report).getroot()
+          rows = []
+          for cls in root.iter("class"):
+              counters = {
+                  c.get("type"): (int(c.get("missed") or 0), int(c.get("covered") or 0))
+                  for c in cls
+              }
+              if not counters:
+                  continue
+              line = counters.get("LINE", (0, 0))
+              branch = counters.get("BRANCH", (0, 0))
+              total = line[0] + line[1]
+              rows.append(
+                  (
+                      cls.get("name", "").split("/")[-1],
+                      100.0 * line[1] / total if total else 100.0,
+                      100.0 * branch[1] / (branch[0] + branch[1]) if sum(branch) else 100.0,
+                      line[0],
+                  )
+              )
+          rows.sort()
+          print(f"{'class':<40}{'line %':>8}{'branch %':>10}{'missed':>8}")
+          for name, lp, bp, missed in rows:
+              print(f"{name:<40}{lp:>8.1f}{bp:>10.1f}{missed:>8}")
+          for c in root:
+              if c.tag == "counter" and c.get("type") in ("INSTRUCTION", "BRANCH", "METHOD", "LINE"):
+                  missed = int(c.get("missed") or 0)
+                  covered = int(c.get("covered") or 0)
+                  print(f"{c.get('type').lower():<12}{covered}/{missed + covered} = {100.0 * covered / (missed + covered):.2f}%")
+          print()
+          print("missed lines and branches, by file:")
+          for pkg in root.iter("package"):
+              for sf in pkg.iter("sourcefile"):
+                  missed_lines = [l.get("nr") for l in sf.iter("line") if int(l.get("ci") or 0) == 0]
+                  missed_branches = [l.get("nr") for l in sf.iter("line") if int(l.get("mb") or 0) > 0]
+                  if missed_lines or missed_branches:
+                      print(f"  {sf.get('name')}")
+                      if missed_lines:
+                          print(f"    lines    {', '.join(missed_lines)}")
+                      if missed_branches:
+                          print(f"    branches {', '.join(missed_branches)}")
+          SUMMARY
+      # The gate: a ratchet on instructions, branches, functions and lines. Every measure's covered
+      # count is recorded in tools/coverage-baseline.json, and a run fails when any of them falls
+      # below its record, sits at zero, rises without the record following, or is missing from the
+      # report or the baseline - the gate's scope can only grow. See tools/coverage-ratchet.py.
+      - name: Coverage ratchet
+        if: always()
+        run: python3 tools/coverage-ratchet.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: device-coverage
+          path: |
+            app/build/device-coverage/
+            app/build/reports/jacoco/mergedCoverageReport/
+          if-no-files-found: warn
