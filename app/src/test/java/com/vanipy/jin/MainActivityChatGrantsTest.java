@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.os.Looper;
 import android.widget.TextView;
 import com.vanipy.jin.transport.GrantsStore;
 import com.vanipy.jin.transport.SyncLedger;
@@ -89,6 +90,9 @@ public class MainActivityChatGrantsTest {
     send.getListView().performItemClick(null, 0, 0);
 
     send.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    // A dialog button answers through the main looper's message queue, so the next dialog is only
+    // built once the queue drains.
+    Shadows.shadowOf(Looper.getMainLooper()).idle();
 
     AlertDialog recv = ShadowAlertDialog.getLatestAlertDialog();
     assertTrue(
