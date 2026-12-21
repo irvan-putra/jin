@@ -187,11 +187,22 @@ public class GrantsStore {
     return out;
   }
 
+  /**
+   * The value written as a grant's "updated" stamp.
+   *
+   * <p>A method rather than a call because every other value these two writers put is a string or a
+   * boolean, none of which JSON can refuse - so their catches would be lines nothing could reach. A
+   * test replaces this with a value JSON cannot hold, which is the failure those catches are for.
+   */
+  Object updatedValue() {
+    return System.currentTimeMillis();
+  }
+
   public synchronized void setEnabled(String pkg, String cert, boolean enabled, String prefix) {
     JSONObject g = grantJson(pkg);
     try {
       if (g == null) g = new JSONObject();
-      g.put("cert", cert).put("enabled", enabled).put("updated", System.currentTimeMillis());
+      g.put("cert", cert).put("enabled", enabled).put("updated", updatedValue());
       if (prefix != null) g.put("prefix", prefix);
       if (!g.has("chats")) g.put("chats", new JSONObject());
       prefs.edit().putString("grant." + pkg, g.toString()).apply();
@@ -214,7 +225,7 @@ public class GrantsStore {
       } else {
         chats.put(handle, sc);
       }
-      g.put("chats", chats).put("updated", System.currentTimeMillis());
+      g.put("chats", chats).put("updated", updatedValue());
       prefs.edit().putString("grant." + pkg, g.toString()).apply();
     } catch (JSONException ignored) {
     }

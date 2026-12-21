@@ -230,6 +230,93 @@ public class GrantsStoreTest {
     assertTrue("and a write against a broken list records nothing", grants.seenApps().isEmpty());
   }
 
+  @Test
+  public void theMirrorLeavesOutAGrantItCannotRead() throws Exception {
+    prefs().edit().putString("grant.broken", "not json").apply();
+
+    grants.setEnabled(PKG, CERT, true, "jin");
+
+    JSONObject root = new JSONObject(mirrorText(app));
+    assertTrue("the readable grant is in the mirror", root.has(PKG));
+    assertFalse("the unreadable one is not", root.has("broken"));
+  }
+
+  @Test
+  public void theMirrorCarriesALegacyChatAsSendOnlyAndAGrantWithNoChatsAtAll() throws Exception {
+    prefs()
+        .edit()
+        .putString(
+            "grant." + PKG,
+            "{\"enabled\":true,\"cert\":\"" + CERT + "\",\"chats\":{\"chat-1\":true}}")
+        .putString("grant.nochats", "{\"enabled\":true,\"cert\":\"" + CERT + "\"}")
+        .apply();
+
+    grants.setEnabled("trigger", CERT, true, "");
+
+    JSONObject root = new JSONObject(mirrorText(app));
+    JSONArray send = root.getJSONObject(PKG).getJSONArray("chats_send");
+    assertEquals("the legacy chat is send-only", 1, send.length());
+    assertEquals("chat-1", send.getString(0));
+    assertEquals(
+        "and it is not a receive", 0, root.getJSONObject(PKG).getJSONArray("chats_recv").length());
+    assertEquals(
+        "a grant with no chats object mirrors empty lists",
+        0,
+        root.getJSONObject("nochats").getJSONArray("chats_send").length());
+  }
+
+  @Test
+  public void seeingADifferentPackageLeavesTheFirstOneAlone() {
+    grants.recordSeen(PKG, CERT);
+    grants.recordSeen("com.other", CERT);
+
+    assertEquals("two packages, two entries", 2, grants.seenApps().size());
+  }
+
+  @Test
+  public void aScopeChangeOnAGrantWithNoChatsObjectStartsOne() throws Exception {
+    prefs()
+        .edit()
+        .putString("grant." + PKG, "{\"enabled\":true,\"cert\":\"" + CERT + "\"}")
+        .apply();
+
+    grants.setChatScope(PKG, "chat-1", "recv", true);
+
+    assertTrue(
+        "the scope lands on a grant that had no chats", grants.isChatRecvGranted(PKG, "chat-1"));
+  }
+
+  @Test
+  public void aGrantUpdateJsonCannotHoldIsNotWritten() {
+    GrantsStore refusing =
+        new GrantsStore(app) {
+          @Override
+          Object updatedValue() {
+            return Double.NaN;
+          }
+        };
+
+    refusing.setEnabled(PKG, CERT, true, "jin");
+
+    assertFalse("nothing was recorded", refusing.isAuthorized(PKG, CERT));
+  }
+
+  @Test
+  public void aScopeChangeJsonCannotHoldIsNotWritten() {
+    grants.setEnabled(PKG, CERT, true, "");
+    GrantsStore refusing =
+        new GrantsStore(app) {
+          @Override
+          Object updatedValue() {
+            return Double.NaN;
+          }
+        };
+
+    refusing.setChatScope(PKG, "chat-1", "send", true);
+
+    assertFalse("the scope was not applied", grants.isChatSendGranted(PKG, "chat-1"));
+  }
+
   private android.content.SharedPreferences prefs() {
     return app.getSharedPreferences("transport_grants", Context.MODE_PRIVATE);
   }
