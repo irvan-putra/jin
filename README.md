@@ -45,12 +45,9 @@ The roadmap is the [Roadmap](#roadmap): one line per item, each pointing at its 
    result. A chat that misses a publish is healed lazily on its next
    traffic — never deleting old instances, never downgrading a newer one.
 
-**Diagnostics, logs and export** live in the left-edge menu: swipe from the
-left edge of the screen, or long-press anywhere. The menu holds the log
-viewer, the offline validation probe (no network), and "Export bot for
-tindak", which pauses the live bot and writes ONE encrypted `.dcmig` bundle
-(account backup + bot state) protected by a one-time transfer code — see
-[integration/MIGRATION.md](integration/MIGRATION.md).
+**Diagnostics and logs** live in the left-edge menu: swipe from the left
+edge of the screen, or long-press anywhere. The menu holds the log viewer
+and the offline validation probe (no network).
 
 ## Trust and isolation
 

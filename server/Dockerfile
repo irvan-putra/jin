@@ -17,7 +17,7 @@ USER jin
 
 # The no-network unit tests gate every image build. They must run as the
 # runtime user: as root, read-only-directory failure-injection tests
-# (test_migration.test_commit_failure_restores) silently cannot fail.
+# (test_bundle.test_commit_failure_restores) silently cannot fail.
 RUN cd /srv/jin && python -m unittest discover -s tests -v
 
 ENV PORT=8080 \

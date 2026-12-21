@@ -2,7 +2,7 @@
 
 The jin bot core running 24/7 as a hosted service instead of on the phone.
 Same proven runtime as the Android app (`app/src/main/python/`, copied here
-unmodified: `bot_runtime.py`, `ops_store.py`, `migration.py`), driven
+unmodified: `bot_runtime.py`, `ops_store.py`), driven
 through its existing file contract. Users interact through their normal
 DeltaChat clients; the service holds the bot account, serves chats, and
 bridges webxdc app ops to durable storage.
@@ -119,10 +119,11 @@ Tests (no network): `python -m unittest discover -s tests -v`
 
 ## Provenance
 
-`app/bot_runtime.py`, `app/ops_store.py`, `app/migration.py`,
-`app/bot.py`, `app/delivery_bot.py` are byte-identical copies of the
-phone runtime (`../app/src/main/python/` at the same commit). Port
-changes deliberately; do not let them drift. Deliberately NOT packaged:
+`app/bot_runtime.py`, `app/ops_store.py`, `app/bot.py`,
+`app/delivery_bot.py` are byte-identical copies of the phone runtime
+(`../app/src/main/python/` at the same commit). Port changes deliberately;
+do not let them drift. `app/bundle.py` and `app/state_sync.py` are
+server-only: the checkpoint bundle and its loop. Deliberately NOT packaged:
 `capture_route.py` and `live_relay.py` (parked/CI-only phone paths) -
 `tests/test_depclosure.py` walks the transitive import closure and
 proves the package is complete minus these documented exclusions.
