@@ -63,6 +63,44 @@ public class MainActivityPublishTest {
   }
 
   @Test
+  public void queueingAPublishStagesTheFileAndQueuesTheRequest() throws Exception {
+    Activity a = activity(true, true);
+    byte[] payload = "xdc-bytes".getBytes("UTF-8");
+
+    ((MainActivity) a).queuePublish(new java.io.ByteArrayInputStream(payload));
+
+    File dir = RuntimeEnvironment.application.getFilesDir();
+    String sha = com.vanipy.jin.transport.SyncLedger.sha256Hex(payload).toLowerCase();
+    assertTrue(
+        "the bytes are kept under the hash the runtime will verify",
+        new File(dir, "publish-" + sha + ".xdc").exists());
+    File req = new File(dir, "PUBLISH_REQ");
+    assertTrue("the request is queued", req.exists());
+    String[] lines =
+        new String(java.nio.file.Files.readAllBytes(req.toPath()), "UTF-8").split("\n");
+    assertEquals("publish-" + sha + ".xdc", lines[0]);
+    assertTrue("with the token that correlates the answer", lines[1].length() > 8);
+    assertEquals(
+        "and the token is remembered across a recreate",
+        lines[1],
+        a.getSharedPreferences("bot", Activity.MODE_PRIVATE)
+            .getString("pending_publish_token", ""));
+  }
+
+  @Test
+  public void aSecondPublishWhileOneIsPendingIsRefused() throws Exception {
+    Activity a = activity(true, true);
+    ((MainActivity) a).queuePublish(new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}));
+
+    try {
+      ((MainActivity) a).queuePublish(new java.io.ByteArrayInputStream(new byte[] {4, 5, 6}));
+      org.junit.Assert.fail("a publish already in flight has to be refused");
+    } catch (java.io.IOException expected) {
+      assertTrue("and it says why", expected.getMessage().contains("still pending"));
+    }
+  }
+
+  @Test
   public void publishingAsksBeforeItSendsAnythingToEveryChat() throws Exception {
     Activity a = activity(true, true);
 
