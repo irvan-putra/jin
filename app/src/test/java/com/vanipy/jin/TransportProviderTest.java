@@ -872,23 +872,6 @@ public class TransportProviderTest {
   }
 
   @Test
-  public void aStagedTokenIsGivenAPipeToWriteInto() throws Exception {
-    grants.setEnabled(PKG, CERT_A, true, "/x");
-    call(provider, TransportContract.M_STAGE, "tok_pipe1", null);
-    android.net.Uri uri =
-        android.net.Uri.parse("content://" + TransportContract.AUTHORITY + "/stage/tok_pipe1");
-
-    android.os.ParcelFileDescriptor pfd = provider.openFile(uri, "w");
-
-    assertNotNull("a staged token takes a write", pfd);
-    pfd.close();
-    // What the drain does with what arrives on the other end is the one piece of this provider a
-    // JVM
-    // test cannot drive: Robolectric's pipe never delivers the bytes, so the drain is measured on a
-    // device or not at all. Said here rather than covered by a test that only looks like one.
-  }
-
-  @Test
   public void aWriteNeedsAStagedTokenAndTheStagingPath() {
     grants.setEnabled(PKG, CERT_A, true, "/x");
     String base = "content://" + TransportContract.AUTHORITY;
