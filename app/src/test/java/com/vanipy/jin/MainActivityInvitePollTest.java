@@ -2,6 +2,7 @@ package com.vanipy.jin;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -109,6 +110,24 @@ public class MainActivityInvitePollTest {
     assertTrue(
         "no app to open the deep link, so the phone offers the QR: " + toast,
         toast != null && toast.startsWith("Delta Chat app not found"));
+  }
+
+  @Test
+  public void aWaitWithNothingYetKeepsWaiting() throws Exception {
+    Activity a = runningActivity();
+
+    ((Button) a.findViewById(R.id.primaryButton)).performClick();
+    idle(600);
+
+    assertNull("nothing to show yet", ShadowAlertDialog.getLatestAlertDialog());
+
+    // The bot answers on a later pass of the poll.
+    invitationReady(a);
+    idle(600);
+
+    assertNotNull(
+        "the wait carries on until the invitation is there",
+        ShadowAlertDialog.getLatestAlertDialog());
   }
 
   @Test
