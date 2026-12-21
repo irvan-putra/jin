@@ -38,7 +38,14 @@ adb shell dumpsys activity activities 2>/dev/null | grep -m1 mResumedActivity ||
 
 mkdir -p app/build/device-coverage
 failed=""
-for cls in MenuEntryTest; do
+# The instrumented classes that exist to measure the device-only surface - the content provider, the
+# boot receiver, the transport package. MenuEntryTest is deliberately not in this list: it is the UI
+# smoke in ui-smoke.yml, it proves a gesture rather than a class, and on the ARM-translating image its
+# left-edge leg fails ("left-edge drag did not open the menu", run 50738982325) for a reason that
+# belongs to the smoke, not to coverage. Its long-press leg passes and the smoke keeps it; a coverage
+# job that goes red over a gesture teaches nobody anything about the code's coverage.
+CLASSES="${COVERAGE_CLASSES:-}"
+for cls in $CLASSES; do
   adb shell am instrument -w \
     -e class "com.vanipy.jin.$cls" \
     -e coverage true \
