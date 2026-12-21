@@ -259,4 +259,86 @@ public class MainActivityWiringTest {
         ShadowToast.getTextOfLatestToast() != null
             && ShadowToast.getTextOfLatestToast().contains("Could not write pairing request"));
   }
+
+  @Test
+  public void aRunningBotWithNoStateFileServesNoChats() throws Exception {
+    new File(dir(), "RUNNING").createNewFile();
+
+    Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+
+    assertTrue(
+        "no state file is no chats, not a crash",
+        ((TextView) a.findViewById(R.id.statusMeta)).getText().toString().contains("No chats yet"));
+  }
+
+  @Test
+  public void oneChatIsSaidInTheSingular() throws Exception {
+    try (FileWriter w = new FileWriter(new File(dir(), "bot_state.json"))) {
+      w.write("{\"provisioned\":true,\"bot_addr\":\"" + FIXTURE_ADDR + "\",\"chats\":{\"c1\":{}}}");
+    }
+    new File(dir(), "RUNNING").createNewFile();
+
+    Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+
+    assertTrue(
+        "one chat reads as one chat: " + ((TextView) a.findViewById(R.id.statusMeta)).getText(),
+        ((TextView) a.findViewById(R.id.statusMeta))
+            .getText()
+            .toString()
+            .contains("Serving 1 chat."));
+  }
+
+  @Test
+  public void theProbeFileDoesNotReopenAMenuThatIsAlreadyOpen() throws Exception {
+    new File(dir(), "MENU_PROBE").createNewFile();
+    Activity a = activity(false);
+    androidx.drawerlayout.widget.DrawerLayout drawer = a.findViewById(R.id.drawerLayout);
+    drawer.openDrawer(androidx.core.view.GravityCompat.START);
+
+    a.findViewById(R.id.primaryButton).performClick();
+    idle(50);
+
+    assertNotNull("the button still does what it does", ShadowAlertDialog.getLatestAlertDialog());
+    assertTrue(
+        "and the menu is still open", drawer.isDrawerOpen(androidx.core.view.GravityCompat.START));
+  }
+
+  @Test
+  public void publishingWithNoStateFileAsksForTheAccountFirst() throws Exception {
+    new File(dir(), "bot_state.json").delete();
+    Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+
+    a.findViewById(R.id.publishButton).performClick();
+
+    assertTrue(
+        "no state file means no account yet: " + ShadowToast.getTextOfLatestToast(),
+        ShadowToast.getTextOfLatestToast() != null
+            && ShadowToast.getTextOfLatestToast().contains("Create the bot account first"));
+  }
+
+  @Test
+  public void anEmptyLogIsShownAsEmpty() throws Exception {
+    try (FileWriter w = new FileWriter(new File(dir(), "bot.log"))) {
+      w.write("");
+    }
+    Activity a = activity(true);
+
+    a.findViewById(R.id.menuLogs).performClick();
+
+    String shown = dialogText(ShadowAlertDialog.getLatestAlertDialog());
+    assertTrue("the file is named: " + shown, shown.startsWith("== bot.log =="));
+  }
+
+  @Test
+  public void aPublishStillInFlightIsReattachedFromItsProgressFile() throws Exception {
+    a("tok-12345678");
+    new File(dir(), "PUBLISH_PROG").createNewFile();
+
+    Robolectric.buildActivity(MainActivity.class).setup().get();
+
+    assertTrue(
+        "a progress file alone means the publish is still running",
+        ShadowToast.getTextOfLatestToast() != null
+            && ShadowToast.getTextOfLatestToast().contains("A publish is still running"));
+  }
 }
