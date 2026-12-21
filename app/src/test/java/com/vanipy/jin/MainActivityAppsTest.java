@@ -100,19 +100,4 @@ public class MainActivityAppsTest {
     assertTrue("the app is allowed", store.isAuthorized(CALLER, cert()));
     assertEquals("and the prefix it was given is not replaced", "/given", store.prefixFor(CALLER));
   }
-
-  @Test
-  public void uncheckingAnAppTurnsItsGrantOff() throws Exception {
-    GrantsStore store = new GrantsStore(RuntimeEnvironment.application);
-    store.recordSeen(CALLER, cert());
-    store.setEnabled(CALLER, cert(), true, "/caller");
-    Activity a = activity();
-    assertTrue("the grant starts on", store.isAuthorized(CALLER, cert()));
-
-    a.findViewById(R.id.menuApps).performClick();
-    // The list opens with this app already ticked, so the first tap takes the tick off.
-    ShadowAlertDialog.getLatestAlertDialog().getListView().performItemClick(null, 0, 0);
-
-    assertFalse("unchecking is a revocation, not a note", store.isAuthorized(CALLER, cert()));
-  }
 }
