@@ -86,6 +86,19 @@ public class MainActivityTouchTest {
   }
 
   @Test
+  public void aMostlyVerticalMoveAlsoCancelsTheHold() throws Exception {
+    Activity a = activity();
+    View scroll = a.findViewById(R.id.contentScroll);
+
+    touch(scroll, MotionEvent.ACTION_DOWN, 10f, 10f);
+    // Barely sideways, a long way down: a scroll, whichever axis moves first.
+    touch(scroll, MotionEvent.ACTION_MOVE, 12f, 300f);
+    idle(700);
+
+    assertFalse("a downward scroll is still a scroll", menuOpen(a));
+  }
+
+  @Test
   public void liftingTheFingerCancelsTheHold() throws Exception {
     Activity a = activity();
     View scroll = a.findViewById(R.id.contentScroll);
