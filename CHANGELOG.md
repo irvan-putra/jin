@@ -19,5 +19,5 @@ model are identical to 0.4.16.
 
 ## 0.4.16 (12) and earlier
 
-Phone-side DeltaChat bot runtime validation builds (ex-dcbot): offline
+Phone-side DeltaChat bot runtime validation builds: offline
 probe, live delivery bot, invite QR, publish flow, tindak export.
