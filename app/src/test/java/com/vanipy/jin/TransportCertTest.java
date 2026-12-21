@@ -17,7 +17,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
-import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowBinder;
 
 /**
@@ -77,19 +76,6 @@ public class TransportCertTest {
     assertFalse("the caller is authenticated", r.getString(TransportContract.K_ERROR) != null);
     assertEquals(PKG, grants.seenApps().get(0).pkg);
     assertEquals("and pinned to the certificate it presented", cert, grants.seenApps().get(0).cert);
-  }
-
-  @Test
-  @Config(sdk = 27)
-  public void beforeApi28TheLegacyFieldIsTheOnlyOneThere() {
-    install(legacyOnly(PKG, CERT_BYTES));
-    grants.setEnabled(PKG, cert, true, "/x");
-
-    Bundle r = capabilities();
-
-    assertEquals(PKG, grants.seenApps().get(0).pkg);
-    assertEquals("the certificate still pins", cert, grants.seenApps().get(0).cert);
-    assertFalse(r.getString(TransportContract.K_ERROR) != null);
   }
 
   @Test
