@@ -83,6 +83,28 @@ public class SyncLedgerTest {
   }
 
   @Test
+  public void aPruneLeavesRecentEntriesAndAnythingThatIsNotAnEntryAlone() throws Exception {
+    long now = System.currentTimeMillis();
+    writeLedger(
+        "{\"plain\":\"not an entry\","
+            + "\"old\":{\"hash\":\"h\",\"metaHash\":\"m\",\"fileSha\":\"f\",\"ref\":\"r\",\"ts\":"
+            + (now - 8L * 24 * 3600 * 1000)
+            + "},\"recent\":{\"hash\":\"h2\",\"metaHash\":\"m2\",\"fileSha\":\"f2\",\"ref\":\"r2\",\"ts\":"
+            + now
+            + "}}");
+    SyncLedger sync = new SyncLedger(app);
+
+    sync.put("fresh", "hash", "meta", "fileSha", "ref-6");
+
+    assertNull("the week-old entry is pruned", sync.entry("old"));
+    assertNotNull("the recent one is kept", sync.entry("recent"));
+    assertNotNull("the one just written is there", sync.entry("fresh"));
+    assertTrue(
+        "and a value that is not an entry is left where it is",
+        new String(java.nio.file.Files.readAllBytes(ledger.toPath()), "UTF-8").contains("plain"));
+  }
+
+  @Test
   public void aLedgerThatCannotBeParsedReadsAsEmptyRatherThanThrowing() throws Exception {
     writeLedger("not json at all");
 
