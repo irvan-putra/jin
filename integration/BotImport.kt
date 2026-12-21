@@ -12,7 +12,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Drop-in "Import bot backup" flow for BotActivity (verified in itdapk 0.4.5, the app now called tindak).
+ * Drop-in "Import bot backup" flow for BotActivity (verified in tindak 0.4.5).
  *
  * Restores BOTH halves of the bot from one .dcmig bundle written by the
  * scratch app's export (button 5 there):

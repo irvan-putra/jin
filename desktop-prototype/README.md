@@ -1,14 +1,10 @@
 # webxdc storage bridge bot + storage adapter #1 (libSQL/Turso)
 
-> Naming note (2026-11-23): the 12 Nov 2026 product names below are
-> retired - itdweb, itdapk and itdxdc are one app family now called tindak
-> (github.com/irvan-putra/tindak), and intodo-bot-validation was this
-> repo's scratch predecessor (now jin). Dated verification records keep
-> their original names.
-
-Product names (user-chosen, 12 Nov 2026): itdweb = the Instinct hosted page,
-itdapk = the Android APK with widget, itdxdc = the webxdc DeltaChat mini-app.
-This bot bridges itdxdc (and any webxdc app) to durable storage.
+The app family is tindak (github.com/irvan-putra/tindak): the hosted page at
+vanipy.com/tindak/, the Android APK with widget, and the webxdc DeltaChat
+mini-app. This bot bridges the mini-app (and any webxdc app) to durable
+storage. It began as a scratch prototype in a separate repo and now lives
+here.
 
 A phone-side DeltaChat bot that persists a webxdc app's updates to durable
 storage. The mini-app keeps its no-internet boundary; the bot is a separate
@@ -20,7 +16,7 @@ back (e.g. restore state from storage).
 
 Real deltachat-rpc-server core, real chatmail transport (throwaway
 auto-created profiles on nine.testrun.org, no signup, no personal data),
-the real itdxdc .xdc built from github.com/irvan-putra/tindak
+the real mini-app .xdc built from github.com/irvan-putra/tindak
 webxdc/ source, the actual BridgeBot code:
 
 - bot profile joins the group, receives the webxdc instance
@@ -52,7 +48,7 @@ profiles.
   urllib, phone-ready). Protocol-tested against a local stub ONLY - never run
   against a real Turso DB (none exists; creating one is the user's decision)
 - bot.py        BridgeBot: auto-join, instance tracking, update -> store, send-back
-  (bridges itdxdc's ops stream; the same bridge can serve itdapk later)
+  (bridges the mini-app's ops stream; the same bridge can serve the Android app later)
 - test_e2e_bridge.py  live transport test (chatmail throwaway profiles)
 - test_ops_store.py / test_turso_store.py  storage semantics, no network
 
@@ -113,5 +109,5 @@ were sent anywhere or persisted.
 - Turso HTTP backend, materialized "current items" view (replay ops through
   canonical MergeDoc), multi-instance storage, encrypted-at-rest ops
 - whether the bot joins the real shared-list group
-  (code home: this directory, desktop-prototype/ in
-  github.com/irvan-putra/intodo-bot-validation)
+  (code home: this directory, moved here from the
+  scratch prototype repo)

@@ -9,8 +9,8 @@ Rebuilt the screen for people who did not write it:
   offers the next step, instead of seven numbered validation buttons.
 - Everyday controls (start/stop, invitation QR, publish .xdc) appear when
   they can actually work.
-- Diagnostics moved to a hidden left menu (same pattern as intodo): logs,
-  offline validation probe, and the itdapk export. Swipe from the left edge
+- Diagnostics moved to a hidden left menu (same pattern as tindak): logs,
+  offline validation probe, and the tindak export. Swipe from the left edge
   or long-press anywhere; nothing was removed.
 - Dark theme matching the other com.vanipy apps.
 
@@ -19,5 +19,5 @@ model are identical to 0.4.16.
 
 ## 0.4.16 (12) and earlier
 
-Phone-side DeltaChat bot runtime validation builds (ex-dcbot): offline
-probe, live delivery bot, invite QR, publish flow, itdapk export.
+Phone-side DeltaChat bot runtime validation builds: offline
+probe, live delivery bot, invite QR, publish flow, tindak export.

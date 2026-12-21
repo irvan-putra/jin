@@ -1,9 +1,8 @@
-# Bot migration component: jin -> tindak
+# Bot migration component: tindak
 
-> Status (2026-11-23): the original import target (itdapk 0.4.5) was
-> retired in the tindak fresh start, and the current tindak has no import
-> screen, so this flow is dormant until one lands. Names were updated from
-> itdapk/intodo/dcbot to tindak/jin.
+> Status (2026-11-23): the original import target (0.4.5) was retired in the
+> tindak fresh start, and the current tindak has no import screen, so this
+> flow is dormant until one lands.
 > Compatibility break, recorded: the Fernet domain strings were renamed
 > from `|dcbot-migration-state-v1` / `|dcbot-migration-wrap-v1` to
 > `|jin-migration-state-v1` / `|jin-migration-wrap-v1`, and the default
@@ -31,7 +30,7 @@ Export side (the scratch app r10 then; jin now):
 5. Live bot stays PAUSED. Button 3 = abort and resume. Uninstall only after
    tindak shows the bot running with the same address.
 
-The import side (verified in itdapk 0.4.5, the app now called tindak):
+The import side (verified in tindak 0.4.5):
 1. BotActivity first run: "Import bot backup" next to "Create new bot
    account" (import only when no configured account exists - enforced in
    python, refused loudly otherwise).
