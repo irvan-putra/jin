@@ -48,7 +48,7 @@
 
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:layout_marginTop="24dp" android:layout_marginBottom="20dp"
-                    android:text="Diagnostics, logs and export: swipe from the left edge, or long-press anywhere."
+                    android:text="Diagnostics and logs: swipe from the left edge, or long-press anywhere."
                     android:textColor="#475467" android:textSize="12sp" />
             </LinearLayout>
         </ScrollView>
