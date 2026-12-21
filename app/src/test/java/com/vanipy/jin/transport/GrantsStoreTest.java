@@ -317,6 +317,39 @@ public class GrantsStoreTest {
     assertFalse("the scope was not applied", grants.isChatSendGranted(PKG, "chat-1"));
   }
 
+  @Test
+  public void aLegacyChatThatIsTurnedOffIsNotListedOrMirrored() throws Exception {
+    prefs()
+        .edit()
+        .putString(
+            "grant." + PKG,
+            "{\"enabled\":true,\"cert\":\""
+                + CERT
+                + "\",\"chats\":{\"chat-1\":true,\"chat-2\":false}}")
+        .apply();
+
+    assertFalse("a chat marked off is not send-granted", grants.isChatSendGranted(PKG, "chat-2"));
+    assertEquals(
+        "and the send list holds only the one that is on",
+        1,
+        grants.grantedChats(PKG, "send").size());
+
+    grants.setEnabled("trigger", CERT, true, "");
+    JSONObject mirrored = new JSONObject(mirrorText(app)).getJSONObject(PKG);
+    assertEquals(
+        "the mirror holds only the one that is on",
+        1,
+        mirrored.getJSONArray("chats_send").length());
+  }
+
+  @Test
+  public void aSeenAppWithATurnedOffGrantIsNotEnabled() {
+    grants.recordSeen(PKG, CERT);
+    grants.setEnabled(PKG, CERT, false, "jin");
+
+    assertFalse("the certificate matches but the grant is off", grants.seenApps().get(0).enabled);
+  }
+
   private android.content.SharedPreferences prefs() {
     return app.getSharedPreferences("transport_grants", Context.MODE_PRIVATE);
   }
