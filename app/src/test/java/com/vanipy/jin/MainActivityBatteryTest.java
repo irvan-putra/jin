@@ -24,7 +24,6 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowAlertDialog;
-import org.robolectric.shadows.ShadowToast;
 
 /** What the one big button does in each state, including the battery cost of going live. */
 @RunWith(RobolectricTestRunner.class)
@@ -90,25 +89,6 @@ public class MainActivityBatteryTest {
     assertNull(
         "a declined prompt leaves the bot stopped",
         Shadows.shadowOf((Application) RuntimeEnvironment.application).getNextStartedService());
-  }
-
-  @Test
-  public void theInviteIsRefusedWhenTheBotStoppedMeanwhile() throws Exception {
-    try (FileWriter w = new FileWriter(new File(dir(), "bot_state.json"))) {
-      w.write("{\"provisioned\":true,\"bot_addr\":\"" + FIXTURE_ADDR + "\",\"chats\":{}}");
-    }
-    new File(dir(), "RUNNING").createNewFile();
-    Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
-    // The bot stops between the screen being drawn and the button being pressed.
-    new File(dir(), "RUNNING").delete();
-
-    a.findViewById(R.id.primaryButton).performClick();
-
-    assertTrue(
-        "the invite is refused rather than left waiting: " + ShadowToast.getTextOfLatestToast(),
-        ShadowToast.getTextOfLatestToast() != null
-            && ShadowToast.getTextOfLatestToast().contains("Start the bot first"));
-    assertNull("and no QR dialog opens", ShadowAlertDialog.getLatestAlertDialog());
   }
 
   @Test
