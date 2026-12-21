@@ -130,6 +130,14 @@ public class SyncLedgerTest {
   }
 
   @Test
+  public void anAlgorithmNoJvmHasHashesToNothingRatherThanThrowing() {
+    assertEquals(
+        "the failure path of the digest is an empty hash, not an exception",
+        "",
+        SyncLedger.hexDigest("NO-SUCH-DIGEST", "abc".getBytes()));
+  }
+
+  @Test
   public void theHashIsTheSha256OfTheBytesInUpperCaseHex() {
     assertEquals(
         "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD",
