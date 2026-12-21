@@ -39,8 +39,9 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler();
 
     /**
-     * The clock the invitation wait is measured against. A field rather than a direct call so a test
-     * can stand where the ten-second wait runs out; the wall clock moves too slowly to wait for.
+     * The clock the two waits are measured against: the invitation's ten seconds and a publish's
+     * sixty. A field rather than a direct call so a test can stand where a wait runs out; the wall
+     * clock moves too slowly to wait for.
      */
     java.util.function.LongSupplier clock = System::currentTimeMillis;
 
@@ -124,7 +125,7 @@ public class MainActivity extends Activity {
             pendingPublishToken = savedToken;
             pendingPublishSha = prefs.getString("pending_publish_sha", null);
             Toast.makeText(this, "A publish is still running - reattached to its result", Toast.LENGTH_SHORT).show();
-            pollPublishResult(System.currentTimeMillis());
+            pollPublishResult(clock.getAsLong());
         } else if (savedToken != null) {
             // Nothing in flight: drop the stale reference. A completed
             // run's DONE stays as the runtime's dedup input, untouched.
@@ -446,13 +447,13 @@ public class MainActivity extends Activity {
                     // earlier publish never shows as this one's result.
                     String doneReq = r.optString("request", "");
                     if (pendingPublishToken == null || !pendingPublishToken.equals(doneReq)) {
-                        if (System.currentTimeMillis() - tap < 60000) handler.postDelayed(poll[0], 1000);
+                        if (clock.getAsLong() - tap < 60000) handler.postDelayed(poll[0], 1000);
                         return;
                     }
                     String doneSha = r.optString("sha256", "");
                     if (pendingPublishSha != null && !doneSha.isEmpty()
                             && !pendingPublishSha.equals(doneSha)) {
-                        if (System.currentTimeMillis() - tap < 60000) handler.postDelayed(poll[0], 1000);
+                        if (clock.getAsLong() - tap < 60000) handler.postDelayed(poll[0], 1000);
                         return;
                     }
                     JSONObject pub = r.optJSONObject("published");
@@ -521,7 +522,7 @@ public class MainActivity extends Activity {
                 }
                 return;
             }
-            if (System.currentTimeMillis() - tap < 60000) {
+            if (clock.getAsLong() - tap < 60000) {
                 handler.postDelayed(poll[0], 1000);
             } else {
                 Toast.makeText(MainActivity.this, "Publish timed out - is the bot service running?", Toast.LENGTH_LONG).show();
@@ -575,7 +576,7 @@ public class MainActivity extends Activity {
             if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
             try {
                 queuePublish(getContentResolver().openInputStream(data.getData()));
-                final long tap = System.currentTimeMillis();
+                final long tap = clock.getAsLong();
                 Toast.makeText(this, "Publishing to all served chats...", Toast.LENGTH_SHORT).show();
                 pollPublishResult(tap);
             } catch (Exception e) {
