@@ -80,6 +80,7 @@ public class MainActivityInvitePollTest {
         Shadows.shadowOf(d).getTitle().toString().startsWith("Bot invitation"));
 
     d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle(50);
 
     Intent started =
         Shadows.shadowOf((Application) RuntimeEnvironment.application).getNextStartedActivity();
