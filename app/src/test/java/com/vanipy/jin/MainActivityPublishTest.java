@@ -171,7 +171,7 @@ public class MainActivityPublishTest {
     }
     Intent data = new Intent();
     data.setData(android.net.Uri.fromFile(picked));
-    a.onActivityResult(43, Activity.RESULT_OK, data);
+    ((MainActivity) a).onActivityResult(43, Activity.RESULT_OK, data);
     String sha = com.vanipy.jin.transport.SyncLedger.sha256Hex(payload).toLowerCase();
     idle(2);
     return sha;
