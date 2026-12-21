@@ -872,6 +872,61 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void aWriteThroughThePipeLandsAsAStagedFile() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    call(provider, TransportContract.M_STAGE, "tok_pipe1", null);
+    android.net.Uri uri =
+        android.net.Uri.parse("content://" + TransportContract.AUTHORITY + "/stage/tok_pipe1");
+
+    android.os.ParcelFileDescriptor pfd = provider.openFile(uri, "w");
+
+    assertNotNull("a staged token takes a write", pfd);
+    byte[] payload = new byte[] {7, 8, 9};
+    try (java.io.FileOutputStream out = new java.io.FileOutputStream(pfd.getFileDescriptor())) {
+      out.write(payload);
+    }
+    java.io.File dir = new java.io.File(RuntimeEnvironment.getApplication().getFilesDir(), "stage");
+    java.io.File done = new java.io.File(dir, "tok_pipe1.done");
+    for (int i = 0; i < 100 && !done.exists(); i++) Thread.sleep(20);
+    assertTrue("the drain marked the upload complete", done.exists());
+    byte[] staged =
+        java.nio.file.Files.readAllBytes(new java.io.File(dir, "tok_pipe1.part").toPath());
+    assertArrayEquals("and the bytes are the ones written", payload, staged);
+  }
+
+  @Test
+  public void aWriteNeedsAStagedTokenAndTheStagingPath() {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    String base = "content://" + TransportContract.AUTHORITY;
+
+    assertNull(
+        "no mode, no descriptor",
+        provider.openFile(android.net.Uri.parse(base + "/stage/tok_pipe2"), null));
+    assertNull(
+        "a read is not a staged upload",
+        provider.openFile(android.net.Uri.parse(base + "/stage/tok_pipe2"), "r"));
+    assertNull(
+        "a token that was never staged",
+        provider.openFile(android.net.Uri.parse(base + "/stage/tok_pipe2"), "w"));
+    call(provider, TransportContract.M_STAGE, "tok_pipe3", null);
+    assertNull(
+        "another path entirely",
+        provider.openFile(android.net.Uri.parse(base + "/other/tok_pipe3"), "w"));
+    assertNull(
+        "a path with no token", provider.openFile(android.net.Uri.parse(base + "/stage"), "w"));
+  }
+
+  @Test
+  public void anAppWithoutAGrantCannotWrite() {
+    grants.setEnabled(PKG, CERT_A, false, null);
+    call(provider, TransportContract.M_STAGE, "tok_pipe4", null);
+    android.net.Uri uri =
+        android.net.Uri.parse("content://" + TransportContract.AUTHORITY + "/stage/tok_pipe4");
+
+    assertNull("no grant, no descriptor", provider.openFile(uri, "w"));
+  }
+
+  @Test
   public void cancelTakesTheStagedFilesAway() throws Exception {
     grants.setEnabled(PKG, CERT_A, true, "/x");
     call(provider, TransportContract.M_STAGE, "tok_cancel1", null);
