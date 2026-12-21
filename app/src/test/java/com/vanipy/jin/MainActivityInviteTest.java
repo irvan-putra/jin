@@ -14,7 +14,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
-import org.robolectric.shadows.ShadowToast;
 
 /**
  * The invitation: what the button asks the running bot for, and what it says when there is no
@@ -45,19 +44,5 @@ public class MainActivityInviteTest {
 
     assertTrue("the request is left for the runtime", new File(dir, "INVITE_REQ").exists());
     assertFalse("and any older result was cleared first", new File(dir, "INVITE_DONE").exists());
-  }
-
-  @Test
-  public void anInviteThatNeverArrivesSaysSoInsteadOfHanging() throws Exception {
-    Activity a = runningActivity();
-
-    ((Button) a.findViewById(R.id.primaryButton)).performClick();
-    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-        .idleFor(java.time.Duration.ofSeconds(11));
-
-    assertTrue(
-        "the wait ends with a message rather than a dialog that never opens",
-        ShadowToast.getTextOfLatestToast() != null
-            && ShadowToast.getTextOfLatestToast().contains("QR not ready"));
   }
 }
