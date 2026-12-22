@@ -1,41 +1,44 @@
 {
  "totals": {
-  "instructions": 4982,
-  "branches": 468,
-  "functions": 108,
-  "lines": 948
+  "instructions": 5232,
+  "branches": 495,
+  "functions": 117,
+  "lines": 986
  },
  "files": {
   "instructions": {
    "com/vanipy/jin/BootReceiver.java": 45,
-   "com/vanipy/jin/BotService.java": 255,
-   "com/vanipy/jin/MainActivity.java": 2406,
+   "com/vanipy/jin/BotService.java": 280,
+   "com/vanipy/jin/FileWriterFactory.java": 9,
+   "com/vanipy/jin/MainActivity.java": 2470,
    "com/vanipy/jin/transport/GrantsStore.java": 661,
-   "com/vanipy/jin/transport/JinProvider.java": 1336,
+   "com/vanipy/jin/transport/JinProvider.java": 1488,
    "com/vanipy/jin/transport/SyncLedger.java": 279
   },
   "branches": {
    "com/vanipy/jin/BootReceiver.java": 8,
-   "com/vanipy/jin/BotService.java": 21,
-   "com/vanipy/jin/MainActivity.java": 179,
+   "com/vanipy/jin/BotService.java": 24,
+   "com/vanipy/jin/MainActivity.java": 190,
    "com/vanipy/jin/transport/GrantsStore.java": 92,
-   "com/vanipy/jin/transport/JinProvider.java": 148,
+   "com/vanipy/jin/transport/JinProvider.java": 161,
    "com/vanipy/jin/transport/SyncLedger.java": 20
   },
   "functions": {
    "com/vanipy/jin/BootReceiver.java": 2,
-   "com/vanipy/jin/BotService.java": 6,
-   "com/vanipy/jin/MainActivity.java": 49,
+   "com/vanipy/jin/BotService.java": 7,
+   "com/vanipy/jin/FileWriterFactory.java": 2,
+   "com/vanipy/jin/MainActivity.java": 53,
    "com/vanipy/jin/transport/GrantsStore.java": 15,
-   "com/vanipy/jin/transport/JinProvider.java": 24,
+   "com/vanipy/jin/transport/JinProvider.java": 26,
    "com/vanipy/jin/transport/SyncLedger.java": 12
   },
   "lines": {
    "com/vanipy/jin/BootReceiver.java": 11,
-   "com/vanipy/jin/BotService.java": 49,
-   "com/vanipy/jin/MainActivity.java": 457,
+   "com/vanipy/jin/BotService.java": 54,
+   "com/vanipy/jin/FileWriterFactory.java": 1,
+   "com/vanipy/jin/MainActivity.java": 472,
    "com/vanipy/jin/transport/GrantsStore.java": 130,
-   "com/vanipy/jin/transport/JinProvider.java": 240,
+   "com/vanipy/jin/transport/JinProvider.java": 257,
    "com/vanipy/jin/transport/SyncLedger.java": 61
   }
  }
