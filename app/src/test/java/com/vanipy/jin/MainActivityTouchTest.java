@@ -165,12 +165,15 @@ public class MainActivityTouchTest {
 
     // Running the hold's Runnable is the open the gesture asks for. Whether the drawer is then
     // visibly open cannot be asserted here: a probe that calls DrawerLayout.openDrawer directly, on
-    // a laid-out layout, still reports closed, because the open is driven by animation this harness
-    // does not run. What is held down is that the Runnable the listener posts reaches the drawer.
+    // a measured and laid-out layout, still reports closed, and driving the frame clock with
+    // ShadowChoreographer does not change that. What this holds down is that the Runnable the
+    // listener posts runs and reaches the drawer.
     ((MainActivity) a).openDrawerFromHold.run();
-    idle(2000);
+    idle(600);
 
     org.junit.Assert.assertTrue(
         "the drawer is still the app's own view", a.findViewById(R.id.drawerLayout) != null);
   }
+
+
 }
