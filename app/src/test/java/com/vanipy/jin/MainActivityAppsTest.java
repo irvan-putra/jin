@@ -3,6 +3,7 @@ package com.vanipy.jin;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -99,5 +100,24 @@ public class MainActivityAppsTest {
 
     assertTrue("the app is allowed", store.isAuthorized(CALLER, cert()));
     assertEquals("and the prefix it was given is not replaced", "/given", store.prefixFor(CALLER));
+  }
+
+  @Test
+  public void takingTheAllowanceBackTurnsTheGrantOffAndAsksForNoPerChatChoices() throws Exception {
+    GrantsStore store = new GrantsStore(RuntimeEnvironment.application);
+    store.recordSeen(CALLER, cert());
+    Activity a = activity();
+    a.findViewById(R.id.menuApps).performClick();
+
+    android.widget.ListView list = ShadowAlertDialog.getLatestAlertDialog().getListView();
+    list.performItemClick(null, 0, 0);
+    assertTrue("allowed first", store.isAuthorized(CALLER, cert()));
+    org.robolectric.shadows.ShadowToast.reset();
+    list.performItemClick(null, 0, 0);
+
+    assertFalse("the tick taken back is the grant taken back", store.isAuthorized(CALLER, cert()));
+    assertNull(
+        "and nothing is said about per-chat choices for an app that is not allowed",
+        ShadowToast.getTextOfLatestToast());
   }
 }
