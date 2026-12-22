@@ -114,15 +114,13 @@ jobs:
       # must be at or above its record in tools/coverage-baseline.json; a measure missing from either
       # fails, so the gate's scope can only grow. See tools/coverage-ratchet.py.
       #
-      # It reports here instead of failing because the suite is at 48% and the gate is earned, not
-      # declared: the commit that reaches 100% makes this step hard, and the baseline is recorded
-      # from that run. Until then this step prints the verdict, which is the progress meter.
-      - name: Coverage gate verdict (reported, wired when the suite reaches 100%)
+      # It fails the run: the suite is at 100% on all four measures, and the record in
+      # tools/coverage-baseline.json was taken from this run's artifact. Proven red three ways
+      # before it was wired: a covered line taken away, a covered line added without the record
+      # following, and a new file with no test.
+      - name: Coverage gate
         if: always()
-        run: |
-          status=0
-          python3 tools/coverage-ratchet.py || status=$?
-          echo "gate verdict exit: $status (reported only until the suite reaches 100%)"
+        run: python3 tools/coverage-ratchet.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
