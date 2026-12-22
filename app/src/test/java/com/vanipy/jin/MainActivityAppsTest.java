@@ -120,4 +120,25 @@ public class MainActivityAppsTest {
         "and nothing is said about per-chat choices for an app that is not allowed",
         ShadowToast.getTextOfLatestToast());
   }
+
+  @Test
+  public void aChatListThatCannotBeParsedSaysPerChatChoicesComeLater() throws Exception {
+    GrantsStore store = new GrantsStore(RuntimeEnvironment.application);
+    store.recordSeen(CALLER, cert());
+    try (java.io.FileWriter w =
+        new java.io.FileWriter(
+            new java.io.File(RuntimeEnvironment.application.getFilesDir(), "SYNC_CHATS"))) {
+      w.write("not json at all");
+    }
+    Activity a = activity();
+
+    a.findViewById(R.id.menuApps).performClick();
+    ShadowAlertDialog.getLatestAlertDialog().getListView().performItemClick(null, 0, 0);
+
+    assertTrue("the app is allowed", store.isAuthorized(CALLER, cert()));
+    String toast = ShadowToast.getTextOfLatestToast();
+    assertTrue(
+        "and it says the per-chat choices come later: " + toast,
+        toast != null && toast.contains("Per-chat choices appear here"));
+  }
 }
