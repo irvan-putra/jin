@@ -1008,6 +1008,46 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void aStagedFileThatCannotBeReadIsRefusedVisibly() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    String handle = "aGFuZGxl";
+    grants.setChatScope(PKG, handle, "send", true);
+    call(provider, TransportContract.M_STAGE, "tok_unreadable", null);
+    java.io.File dir = new java.io.File(RuntimeEnvironment.getApplication().getFilesDir(), "stage");
+    dir.mkdirs();
+    // A directory where the staged bytes should be: it exists, and cannot be read as a file.
+    new java.io.File(dir, "tok_unreadable.part").mkdirs();
+    new java.io.File(dir, "tok_unreadable.done").createNewFile();
+
+    Bundle c = commitWithFileMeta("tok_unreadable", handle);
+
+    assertEquals(
+        "bytes that cannot be read are reported, not hashed as if they were empty",
+        TransportContract.E_MALFORMED, c.getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void cancellingSomethingThatWasNeverStagedIsHarmless() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+
+    Bundle r = call(provider, TransportContract.M_CANCEL, "tok_never_staged", null);
+
+    assertTrue("nothing to take away is still a cancel that worked", r.getBoolean(TransportContract.K_OK));
+  }
+
+  @Test
+  public void theAppsOwnCallerGetsNoDescriptor() {
+    ShadowBinder.setCallingUid(android.os.Process.myUid());
+
+    assertNull(
+        "the app's own code does not go through the exported provider",
+        provider.openFile(
+            android.net.Uri.parse(
+                "content://" + TransportContract.AUTHORITY + "/stage/tok_pipe7"),
+            "w"));
+  }
+
+  @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
     call(provider, TransportContract.M_STAGE, "tok_pipe4", null);
