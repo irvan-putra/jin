@@ -197,7 +197,7 @@ public class MainActivityWiringTest {
   }
 
   @Test
-  public void aLogThatCannotBeReadIsShownAsEmptyNotAsACrash() throws Exception {
+  public void aLogThatCannotBeReadIsSkippedRatherThanShownAsEmpty() throws Exception {
     // A directory where the log should be: reading it throws.
     new File(dir(), "bot.log").mkdirs();
     Activity a = activity(true);
@@ -205,8 +205,11 @@ public class MainActivityWiringTest {
     a.findViewById(R.id.menuLogs).performClick();
 
     String shown = dialogText(ShadowAlertDialog.getLatestAlertDialog());
-    assertTrue("the file is still named: " + shown, shown.startsWith("== bot.log =="));
-    assertFalse("with nothing under it, and no crash: " + shown, shown.contains("Exception"));
+    assertTrue(
+        "a log that cannot be read is skipped, and the view says plainly that there is nothing: "
+            + shown,
+        shown.contains("nothing yet"));
+    assertFalse("with no crash: " + shown, shown.contains("Exception"));
   }
 
   @Test
@@ -341,4 +344,5 @@ public class MainActivityWiringTest {
         ShadowToast.getTextOfLatestToast() != null
             && ShadowToast.getTextOfLatestToast().contains("A publish is still running"));
   }
+
 }
