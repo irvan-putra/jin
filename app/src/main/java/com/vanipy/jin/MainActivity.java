@@ -55,6 +55,12 @@ public class MainActivity extends Activity {
      */
     java.util.function.Consumer<Intent> activityStarter = this::startActivity;
 
+    /** Where the app's own files are written; a test makes this throw to reach the failures. */
+    FileWriterFactory fileWriter = FileWriterFactory.REAL;
+
+    /** Whether one of the app's own files moves; a test makes this refuse to reach the failure. */
+    java.util.function.BiPredicate<File, File> renamer = File::renameTo;
+
     java.util.function.Predicate<String> deepLinkOpener =
             qr -> {
                 try {
@@ -271,7 +277,7 @@ public class MainActivity extends Activity {
             return;
         }
         new File(getFilesDir(), "INVITE_DONE").delete();
-        try { new FileWriter(new File(getFilesDir(), "INVITE_REQ")).close(); }
+        try { fileWriter.open(new File(getFilesDir(), "INVITE_REQ"), false).close(); }
         catch (Exception e) { return; }
         Toast.makeText(this, "Preparing the invitation...", Toast.LENGTH_SHORT).show();
         final long tap = clock.getAsLong();
@@ -576,14 +582,14 @@ public class MainActivity extends Activity {
         pendingPublishToken = java.util.UUID.randomUUID().toString();
         File immutable = new File(getFilesDir(), "publish-" + pendingPublishSha + ".xdc");
         if (immutable.exists()) { stage.delete(); }
-        else if (!stage.renameTo(immutable)) throw new java.io.IOException("Could not retain publish file");
+        else if (!renamer.test(stage, immutable)) throw new java.io.IOException("Could not retain publish file");
         // Never overwrite an older current_app's bytes, nor delete DONE's dedup input.
         File tmp = new File(getFilesDir(), "PUBLISH_REQ.tmp");
         try (FileOutputStream out = new FileOutputStream(tmp)) {
             out.write((immutable.getName() + "\n" + pendingPublishToken).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             out.getFD().sync();
         }
-        if (!tmp.renameTo(req)) throw new java.io.IOException("Could not queue publish request");
+        if (!renamer.test(tmp, req)) throw new java.io.IOException("Could not queue publish request");
         // Persist the pending reference privately: if the activity is
         // recreated while the bot is still working, the new instance
         // reattaches to THIS operation instead of losing correlation.

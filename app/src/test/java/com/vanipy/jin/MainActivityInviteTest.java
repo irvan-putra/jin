@@ -1,6 +1,7 @@
 package com.vanipy.jin;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -63,5 +64,22 @@ public class MainActivityInviteTest {
 
     assertTrue("the request is left for the runtime", new File(dir, "INVITE_REQ").exists());
     assertFalse("and any older result was cleared first", new File(dir, "INVITE_DONE").exists());
+  }
+
+  @Test
+  public void anInviteRequestThatCannotBeWrittenAsksNothingAndSaysNothing() throws Exception {
+    MainActivity a = (MainActivity) runningActivity();
+    a.fileWriter =
+        (f, append) -> {
+          throw new java.io.IOException("no space left");
+        };
+    File dir = RuntimeEnvironment.application.getFilesDir();
+
+    ((Button) a.findViewById(R.id.primaryButton)).performClick();
+
+    assertFalse("no request is left for the runtime", new File(dir, "INVITE_REQ").exists());
+    assertNull(
+        "and it does not claim to be preparing one",
+        org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
   }
 }

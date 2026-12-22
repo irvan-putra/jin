@@ -125,4 +125,33 @@ public class BotServiceTest {
     assertTrue("the runtime is asked to stop", stop.exists());
     assertNull("and nothing binds to it", service.onBind(new Intent()));
   }
+
+  @Test
+  public void aStopFlagThatCannotBeWrittenDoesNotStopTheShutdown() throws Exception {
+    ServiceController<BotService> c = controller();
+    BotService service = c.get();
+    service.writer =
+        (f, append) -> {
+          throw new java.io.IOException("no space left");
+        };
+
+    c.destroy();
+
+    assertFalse(
+        "nothing is left behind that would stop the next run",
+        new File(RuntimeEnvironment.application.getFilesDir(), "STOP").exists());
+  }
+
+  @Test
+  public void aStaleStopFlagThatCannotBeDeletedDoesNotStopTheStart() {
+    BotService service = controller().get();
+    service.deleter =
+        f -> {
+          throw new IllegalStateException("busy");
+        };
+
+    assertEquals(
+        "the service still stays sticky", android.app.Service.START_STICKY,
+        service.onStartCommand(mode("live"), 0, 1));
+  }
 }
