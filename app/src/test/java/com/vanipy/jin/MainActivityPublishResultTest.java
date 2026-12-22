@@ -228,4 +228,21 @@ public class MainActivityPublishResultTest {
         "an answer about another file is not this publish's",
         ShadowAlertDialog.getLatestAlertDialog());
   }
+
+  @Test
+  public void aResultWithNoHashAndEmptySectionsStillReportsWhatWasPublished() throws Exception {
+    Activity a = activity();
+    publishThroughThePicker(a, new byte[] {1, 2, 3});
+    writeDone(
+        "{\"request\":\""
+            + token(a)
+            + "\",\"published\":{\"chatA\":{}},\"partial\":{},\"errors\":{}}");
+
+    idle(3);
+
+    String msg = shownMessage();
+    assertTrue("the published chat is counted: " + msg, msg.contains("Published to 1 chat(s)."));
+    assertTrue("an empty partial section says nothing: " + msg, !msg.contains("history replay"));
+    assertTrue("an empty error section says nothing: " + msg, !msg.contains("Errors:"));
+  }
 }
