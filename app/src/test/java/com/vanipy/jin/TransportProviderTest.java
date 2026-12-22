@@ -894,6 +894,29 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void aLiveStagedTokenGetsADescriptorAndStartsTheDrain() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    call(provider, TransportContract.M_STAGE, "tok_pipe5", null);
+    android.net.Uri uri =
+        android.net.Uri.parse("content://" + TransportContract.AUTHORITY + "/stage/tok_pipe5");
+
+    android.os.ParcelFileDescriptor pfd = provider.openFile(uri, "w");
+    assertNotNull("a live staged token gets a write descriptor", pfd);
+
+    // Robolectric's createPipe hands back a read end that is not a live pipe, so no bytes cross
+    // it here; what this proves is the wiring - a descriptor comes back and the drain thread runs
+    // to completion. The copy, the cap and the failure are proven against drainStage directly in
+    // JinStageDrainTest.
+    java.io.File dir = new java.io.File(RuntimeEnvironment.getApplication().getFilesDir(), "stage");
+    java.io.File done = new java.io.File(dir, "tok_pipe5.done");
+    long deadline = System.currentTimeMillis() + 5000;
+    while (System.currentTimeMillis() < deadline && !done.exists()) Thread.sleep(20);
+    pfd.close();
+
+    assertTrue("the drain thread ran and marked the stage done", done.exists());
+  }
+
+  @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
     call(provider, TransportContract.M_STAGE, "tok_pipe4", null);

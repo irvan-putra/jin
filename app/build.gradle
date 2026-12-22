@@ -12,6 +12,9 @@ android {
                     includeNoLocationClasses = true
                     excludes = ['jdk.internal.*']
                 }
+                // Robolectric's pipe descriptor reads FileDescriptor.fd directly, and the JDK's
+                // module system closes java.io to unnamed modules by default.
+                jvmArgs '--add-opens=java.base/java.io=ALL-UNNAMED'
             }
         }
     }
