@@ -259,7 +259,7 @@ public class MainActivity extends Activity {
                 .setMessage("The bot keeps a permanent notification and a low-power connection to the chatmail relay so it can deliver updates at any time. This uses some battery. Android will next ask to exclude this app from battery optimization; stopping the bot releases everything.")
                 .setPositiveButton("Continue", (d, w) -> {
                     try {
-                        startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        activityStarter.accept(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                                 android.net.Uri.parse("package:" + getPackageName())));
                     } catch (Exception ignored) {}
                     startMode("live");
