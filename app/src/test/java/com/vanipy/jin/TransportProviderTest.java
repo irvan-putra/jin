@@ -1134,6 +1134,17 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void aCallWithNoMethodNameIsUnknownRatherThanACrash() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+
+    Bundle r = provider.call(null, null, null);
+
+    assertFalse("no method is not a method", r.getBoolean(TransportContract.K_OK));
+    assertEquals(
+        TransportContract.E_UNKNOWN_METHOD, r.getString(TransportContract.K_ERROR));
+  }
+
+  @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
     call(provider, TransportContract.M_STAGE, "tok_pipe4", null);
