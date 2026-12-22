@@ -324,7 +324,7 @@ public class JinProvider extends ContentProvider {
             JSONObject req = new JSONObject();
             req.put("id", id).put("method", method);
             if (cursor != null) req.put("cursor", cursor);
-            if (pkg != null) req.put("pkg", pkg);
+            req.put("pkg", pkg);
             File tmp = new File(getContext().getFilesDir(), "SYNC_REQ_" + id + ".tmp");
             java.io.Writer w = writer.open(tmp, false);
             w.write(req.toString());

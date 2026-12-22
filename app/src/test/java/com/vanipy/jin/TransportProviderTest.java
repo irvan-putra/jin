@@ -1189,6 +1189,33 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void aDrainThatFinishesWhileTheCommitWaitsIsPickedUp() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    String handle = "aGFuZGxl";
+    grants.setChatScope(PKG, handle, "send", true);
+    call(provider, TransportContract.M_STAGE, "tok_wait2", null);
+    stageFile("tok_wait2", ".part", new byte[] {1, 2, 3});
+    // The drain's marker arrives while the commit is waiting for it.
+    Thread drain =
+        new Thread(
+            () -> {
+              try {
+                Thread.sleep(200);
+                stageFile("tok_wait2", ".done", null);
+              } catch (Exception ignored) {
+              }
+            });
+    drain.start();
+
+    Bundle c = commitWithFileMeta("tok_wait2", handle);
+    drain.join(3000);
+
+    assertEquals(
+        "the wait ends when the drain says it is done, and the commit goes on to the bot",
+        TransportContract.E_BOT_NOT_RUNNING, c.getString(TransportContract.K_ERROR));
+  }
+
+  @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
     call(provider, TransportContract.M_STAGE, "tok_pipe4", null);
