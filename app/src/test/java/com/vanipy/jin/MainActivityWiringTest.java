@@ -372,4 +372,17 @@ public class MainActivityWiringTest {
         "the menu stays open rather than being reopened under the user",
         drawer.isDrawerOpen(androidx.core.view.GravityCompat.START));
   }
+
+  @Test
+  public void aPhoneThatCannotDescribeTheAppStillShowsTheScreen() throws Exception {
+    // The version line reads the app's own package; a package manager that cannot answer for it
+    // must not stop the screen from opening.
+    org.robolectric.Shadows.shadowOf(RuntimeEnvironment.application.getPackageManager())
+        .removePackage(RuntimeEnvironment.application.getPackageName());
+
+    Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+
+    assertNotNull("the screen still opens", a.findViewById(R.id.primaryButton));
+    assertFalse("and it is not finishing", a.isFinishing());
+  }
 }
