@@ -102,4 +102,23 @@ public class MainActivityBatteryTest {
         "a harness that cannot tap the edge still gets the menu open",
         drawerOf(a).isDrawerOpen(GravityCompat.START));
   }
+
+  @Test
+  public void aPhoneThatRefusesTheSettingsPageStillStartsTheBot() throws Exception {
+    Activity a = ready();
+    ((MainActivity) a)
+        .activityStarter =
+        i -> {
+          throw new IllegalStateException("no settings page on this phone");
+        };
+
+    a.findViewById(R.id.primaryButton).performClick();
+    ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle(50);
+
+    Intent svc =
+        Shadows.shadowOf((Application) RuntimeEnvironment.application).getNextStartedService();
+    assertNotNull("the bot still goes live when the settings page cannot open", svc);
+    assertEquals("live", svc.getStringExtra("mode"));
+  }
 }
