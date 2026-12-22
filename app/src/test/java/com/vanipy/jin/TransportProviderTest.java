@@ -1313,6 +1313,54 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void anOverflowThatArrivesDuringTheWaitEndsIt() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    String handle = "aGFuZGxl";
+    grants.setChatScope(PKG, handle, "send", true);
+    call(provider, TransportContract.M_STAGE, "tok_over2", null);
+    stageFile("tok_over2", ".part", new byte[] {1, 2, 3});
+    Thread overflow =
+        new Thread(
+            () -> {
+              try {
+                Thread.sleep(200);
+                stageFile("tok_over2", ".overflow", null);
+              } catch (Exception ignored) {
+              }
+            });
+    overflow.start();
+
+    Bundle c = commitWithFileMeta("tok_over2", handle);
+    overflow.join(3000);
+
+    assertEquals(
+        "an overflow that arrives while waiting ends the wait with the size refusal",
+        TransportContract.E_FILE_TOO_LARGE, c.getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aPackageThatPublishesItsSignersTheOldWayIsStillIdentified() throws Exception {
+    PackageInfo pi = new PackageInfo();
+    pi.packageName = "com.fake.legacy";
+    pi.signingInfo = null; // an old package: no signing details at all
+    pi.signatures = new Signature[] {new Signature(testCertBytes())};
+    PackageManager pm = RuntimeEnvironment.getApplication().getPackageManager();
+    shadowOf(pm).installPackage(pi);
+    shadowOf(pm).setPackagesForUid(UID, "com.fake.legacy");
+    grants.setEnabled("com.fake.legacy", CERT_A, true, "/x");
+
+    Bundle r = call(provider, TransportContract.M_CAPABILITIES, null, null);
+
+    assertTrue("an old package is still identified by its signatures", r.getBoolean(TransportContract.K_OK));
+    assertTrue(
+        "and the cert it was identified by is the one it published",
+        new com.vanipy.jin.transport.GrantsStore(RuntimeEnvironment.getApplication())
+            .seenApps()
+            .stream()
+            .anyMatch(a -> a.pkg.equals("com.fake.legacy") && a.cert.equals(CERT_A)));
+  }
+
+  @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
     call(provider, TransportContract.M_STAGE, "tok_pipe4", null);
