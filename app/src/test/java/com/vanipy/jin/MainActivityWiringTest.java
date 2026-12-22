@@ -390,4 +390,20 @@ public class MainActivityWiringTest {
     assertNotNull("the screen still opens", a.findViewById(R.id.primaryButton));
     assertFalse("and it is not finishing", a.isFinishing());
   }
+
+  @Test
+  public void aStateFileThatCannotBeParsedSaysNoChatsRatherThanCrashing() throws Exception {
+    new File(dir(), "RUNNING").createNewFile();
+    try (FileWriter w = new FileWriter(new File(dir(), "bot_state.json"))) {
+      w.write("this is not json at all");
+    }
+
+    Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+
+    String meta = ((TextView) a.findViewById(R.id.statusMeta)).getText().toString();
+    assertTrue(
+        "a state file that cannot be parsed reads as no chats served: " + meta,
+        meta.contains("No chats yet") || meta.contains("Serving 0"));
+    assertFalse(a.isFinishing());
+  }
 }

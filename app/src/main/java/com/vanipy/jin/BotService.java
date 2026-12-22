@@ -26,6 +26,23 @@ public class BotService extends Service {
     /** Whether a file of the app's own goes away; a test makes this throw to reach the failure. */
     java.util.function.Predicate<File> deleter = File::delete;
 
+    /**
+     * What the worker thread runs: the interpreter, then the module for the chosen mode. A field
+     * because the interpreter cannot be made to fail from a test, and the failure has to be
+     * written down rather than swallowed.
+     */
+    java.util.function.Consumer<String> workerBody = modeF -> {
+        if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+        if (modeF.equals("validate")) {
+            Python.getInstance().getModule("bot_validation")
+                    .callAttr("run", getApplicationInfo().nativeLibraryDir, getFilesDir().getAbsolutePath());
+        } else {
+            Python.getInstance().getModule("bot_runtime")
+                    .callAttr("service_entry", getApplicationInfo().nativeLibraryDir,
+                            getFilesDir().getAbsolutePath(), modeF);
+        }
+    };
+
     @Override public void onCreate() {
         super.onCreate();
         NotificationManager nm = getSystemService(NotificationManager.class);
@@ -69,15 +86,7 @@ public class BotService extends Service {
             final String modeF = mode;  // lambdas need an effectively final capture
             worker = new Thread(() -> {
                 try {
-                    if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-                    if (modeF.equals("validate")) {
-                        Python.getInstance().getModule("bot_validation")
-                                .callAttr("run", getApplicationInfo().nativeLibraryDir, getFilesDir().getAbsolutePath());
-                    } else {
-                        Python.getInstance().getModule("bot_runtime")
-                                .callAttr("service_entry", getApplicationInfo().nativeLibraryDir,
-                                        getFilesDir().getAbsolutePath(), modeF);
-                    }
+                    workerBody.accept(modeF);
                 } catch (Exception e) {
                     try {
                         java.io.Writer w = writer.open(new File(getFilesDir(), "bot.log"), true);

@@ -194,4 +194,24 @@ public class BotServiceTest {
 
     assertNotSame("a worker that has finished is replaced", dead, f.get(service));
   }
+
+  @Test
+  public void aWorkerThatFailsSaysSoInTheLog() throws Exception {
+    BotService service = controller().get();
+    service.workerBody =
+        mode -> {
+          throw new IllegalStateException("the interpreter refused to start");
+        };
+
+    service.onStartCommand(mode("live"), 0, 1);
+
+    File log = new File(RuntimeEnvironment.application.getFilesDir(), "bot.log");
+    long deadline = System.currentTimeMillis() + 5000;
+    while (System.currentTimeMillis() < deadline && !(log.exists() && log.length() > 0)) {
+      Thread.sleep(50);
+    }
+    assertTrue(
+        "the worker's failure is written down instead of vanishing",
+        log.exists() && log.length() > 0);
+  }
 }
