@@ -1,6 +1,7 @@
 package com.vanipy.jin;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.os.Looper;
@@ -176,4 +177,17 @@ public class MainActivityTouchTest {
   }
 
 
+
+  @Test
+  public void theMenuOpensFromTheAccessibleActionToo() throws Exception {
+    Activity a = activity();
+    View root = a.findViewById(R.id.contentRoot);
+
+    // The open itself is posted by DrawerLayout and does not land inside the test, the same limit
+    // the hold above runs into; what this holds is that the action is registered under an id and
+    // that calling it reports it acted.
+    assertTrue(
+        "the action is registered and reports that it acted",
+        root.performAccessibilityAction(((MainActivity) a).menuAccessActionId, null));
+  }
 }

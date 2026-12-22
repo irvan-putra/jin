@@ -36,6 +36,25 @@ public class MainActivityInviteTest {
   }
 
   @Test
+  public void aRunThatEndsBeforeTheInviteIsAskedSaysToStartTheBot() throws Exception {
+    MainActivity a = (MainActivity) runningActivity();
+    java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
+    a.botRunning = () -> reads.getAndDecrement() > 0;
+    // The read that picks the button's action still sees the run; the invitation's own check,
+    // a moment later, does not.
+    reads.set(1);
+    File dir = RuntimeEnvironment.application.getFilesDir();
+
+    ((Button) a.findViewById(R.id.primaryButton)).performClick();
+
+    String toast = org.robolectric.shadows.ShadowToast.getTextOfLatestToast();
+    assertTrue(
+        "a bot that stopped between the two reads is named as stopped: " + toast,
+        toast != null && toast.startsWith("Start the bot first"));
+    assertFalse("and nothing is asked of it", new File(dir, "INVITE_REQ").exists());
+  }
+
+  @Test
   public void theInviteButtonAsksTheRunningBotForOne() throws Exception {
     Activity a = runningActivity();
     File dir = RuntimeEnvironment.application.getFilesDir();
