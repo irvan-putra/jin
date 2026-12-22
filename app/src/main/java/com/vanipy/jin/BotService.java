@@ -20,6 +20,12 @@ public class BotService extends Service {
     // foregroundServiceType="specialUse"; it holds no PowerManager.WakeLock).
     private Thread worker;
 
+    /** Where the app's own files are written; a test makes this throw to reach the failures. */
+    FileWriterFactory writer = FileWriterFactory.REAL;
+
+    /** Whether a file of the app's own goes away; a test makes this throw to reach the failure. */
+    java.util.function.Predicate<File> deleter = File::delete;
+
     @Override public void onCreate() {
         super.onCreate();
         NotificationManager nm = getSystemService(NotificationManager.class);
@@ -58,7 +64,7 @@ public class BotService extends Service {
         // suspension anyway, it only costs battery.
         // Clear a stale STOP flag from a previous shutdown so the new python
         // worker does not die instantly (python clears it too, belt+braces).
-        try { new File(getFilesDir(), "STOP").delete(); } catch (Exception ignored) {}
+        try { deleter.test(new File(getFilesDir(), "STOP")); } catch (Exception ignored) {}
         if (worker == null || !worker.isAlive()) {
             final String modeF = mode;  // lambdas need an effectively final capture
             worker = new Thread(() -> {
@@ -74,7 +80,7 @@ public class BotService extends Service {
                     }
                 } catch (Exception e) {
                     try {
-                        FileWriter w = new FileWriter(new File(getFilesDir(), "bot.log"), true);
+                        java.io.Writer w = writer.open(new File(getFilesDir(), "bot.log"), true);
                         w.write("java-side error (" + modeF + "): " + e + "\n"); w.close();
                     } catch (Exception ignored) {}
                 }
@@ -88,7 +94,7 @@ public class BotService extends Service {
         // Real stop: the python watchdog sees this flag, closes the RPC
         // (breaking run_forever) and exits; the lock file is removed there.
         try {
-            FileWriter w = new FileWriter(new File(getFilesDir(), "STOP"));
+            java.io.Writer w = writer.open(new File(getFilesDir(), "STOP"), false);
             w.write("stop"); w.close();
         } catch (Exception ignored) {}
         stopForeground(true);

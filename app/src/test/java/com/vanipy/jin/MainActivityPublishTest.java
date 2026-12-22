@@ -203,4 +203,35 @@ public class MainActivityPublishTest {
     // not
     // asserted here rather than asserted weakly.
   }
+
+  @Test
+  public void aPublishFileThatCannotBeKeptIsRefused() throws Exception {
+    Activity a = activity(true, true);
+    ((MainActivity) a).renamer = (from, to) -> false;
+
+    try {
+      ((MainActivity) a).queuePublish(new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}));
+      org.junit.Assert.fail("a file that cannot be kept must not look queued");
+    } catch (java.io.IOException e) {
+      assertTrue(
+          "the refusal says what failed: " + e.getMessage(),
+          e.getMessage().contains("Could not retain publish file"));
+    }
+  }
+
+  @Test
+  public void aRequestThatCannotBeQueuedIsRefused() throws Exception {
+    Activity a = activity(true, true);
+    ((MainActivity) a).renamer =
+        (from, to) -> !to.getName().equals("PUBLISH_REQ") && from.renameTo(to);
+
+    try {
+      ((MainActivity) a).queuePublish(new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}));
+      org.junit.Assert.fail("a request that cannot be queued must not look queued");
+    } catch (java.io.IOException e) {
+      assertTrue(
+          "the refusal says what failed: " + e.getMessage(),
+          e.getMessage().contains("Could not queue publish request"));
+    }
+  }
 }
