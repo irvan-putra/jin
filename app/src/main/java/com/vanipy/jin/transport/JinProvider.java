@@ -371,13 +371,21 @@ public class JinProvider extends ContentProvider {
         return null;
     }
 
+    /**
+     * The whole file, read in fixed chunks.
+     *
+     * <p>Not a buffer sized to the file: a buffer of exactly {@code length()} ends on the "buffer
+     * full" side of the loop and never on the end-of-stream side, so the ordinary way a read
+     * finishes would be a line no test can reach.
+     */
     private static byte[] readAll(File f) throws IOException {
-        byte[] buf = new byte[(int) f.length()];
-        FileInputStream in = new FileInputStream(f);
-        int off = 0, n;
-        while (off < buf.length && (n = in.read(buf, off, buf.length - off)) > 0) off += n;
-        in.close();
-        return buf;
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        try (FileInputStream in = new FileInputStream(f)) {
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
+        return out.toByteArray();
     }
 
     /** Pipe-drain staging: caller writes into the returned descriptor; we cap and abort visibly. */

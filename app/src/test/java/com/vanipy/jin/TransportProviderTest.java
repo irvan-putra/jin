@@ -1119,6 +1119,21 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void aBridgeAnswerWithNoGapSaysNothingAboutOne() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    botAlive();
+    Thread responder = respondOnce("{\"ok\":true,\"items\":\"[]\",\"cursor\":\"c1\"}");
+
+    Bundle r = call(provider, TransportContract.M_LIST_CHATS, null, null);
+
+    responder.join(3000);
+    assertTrue(r.getBoolean(TransportContract.K_OK));
+    assertFalse(
+        "no gap is claimed when the bot did not report one",
+        r.getBoolean(TransportContract.K_GAP));
+  }
+
+  @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
     call(provider, TransportContract.M_STAGE, "tok_pipe4", null);
