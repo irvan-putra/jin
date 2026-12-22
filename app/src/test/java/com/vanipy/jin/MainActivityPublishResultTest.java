@@ -245,4 +245,30 @@ public class MainActivityPublishResultTest {
     assertTrue("an empty partial section says nothing: " + msg, !msg.contains("history replay"));
     assertTrue("an empty error section says nothing: " + msg, !msg.contains("Errors:"));
   }
+
+  @Test
+  public void aReattachedPublishWithNoSavedHashTrustsTheResultItGets() throws Exception {
+    File dir = RuntimeEnvironment.application.getFilesDir();
+    try (FileWriter w = new FileWriter(new File(dir, "bot_state.json"))) {
+      w.write("{\"provisioned\":true,\"bot_addr\":\"" + FIXTURE_ADDR + "\",\"chats\":{}}");
+    }
+    new File(dir, "RUNNING").createNewFile();
+    new File(dir, "PUBLISH_REQ").createNewFile();
+    RuntimeEnvironment.application
+        .getSharedPreferences("bot", Activity.MODE_PRIVATE)
+        .edit()
+        .putString("pending_publish_token", "tok-87654321")
+        .commit();
+
+    // Reattaching: the token survived the restart, the hash did not.
+    Robolectric.buildActivity(MainActivity.class).setup().get();
+    writeDone(
+        "{\"request\":\"tok-87654321\",\"sha256\":\"a-sha-this-run-never-saw\",\"published\":{\"chatA\":{}}}");
+
+    idle(3);
+
+    assertTrue(
+        "with no hash to compare, the result the bot sent is the result: " + shownMessage(),
+        shownMessage().contains("Published to 1 chat(s)."));
+  }
 }
