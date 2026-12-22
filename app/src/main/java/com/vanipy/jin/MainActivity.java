@@ -630,7 +630,15 @@ public class MainActivity extends Activity {
             try {
                 File f = new File(getFilesDir(), name);
                 if (f.exists()) {
-                    String s = read(f);
+                    // Read here rather than through read(): read() answers "" for anything it
+                    // cannot read, which would turn a log that is not a file into "empty" instead
+                    // of the honest "nothing to show".
+                    String s;
+                    try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                        byte[] buf = new byte[(int) f.length()];
+                        int n = in.read(buf);
+                        s = n > 0 ? new String(buf, 0, n) : "";
+                    }
                     int cut = Math.max(0, s.length() - 4000);
                     sb.append("== ").append(name).append(" ==\n").append(s.substring(cut)).append("\n\n");
                 }

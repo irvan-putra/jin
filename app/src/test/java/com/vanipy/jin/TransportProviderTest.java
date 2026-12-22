@@ -1079,6 +1079,46 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void aCommitInterruptedWhileWaitingForTheDrainStopsWaiting() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    String handle = "aGFuZGxl";
+    grants.setChatScope(PKG, handle, "send", true);
+    call(provider, TransportContract.M_STAGE, "tok_wait1", null);
+    // Bytes with no drain marker: the commit waits for the drain's EOF.
+    stageFile("tok_wait1", ".part", new byte[] {1, 2, 3});
+
+    final Bundle[] out = new Bundle[1];
+    Thread t = new Thread(() -> out[0] = commitWithFileMeta("tok_wait1", handle));
+    t.start();
+    Thread.sleep(250);
+    t.interrupt();
+    t.join(5000);
+
+    assertNotNull("the commit answers instead of hanging", out[0]);
+    assertEquals(
+        "an interrupted wait falls through to the honest answer",
+        TransportContract.E_STAGE_INCOMPLETE, out[0].getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aBridgeCallInterruptedWhilePollingStopsPolling() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    botAlive(); // the bot looks alive, but it never writes an answer
+
+    final Bundle[] out = new Bundle[1];
+    Thread t = new Thread(() -> out[0] = call(provider, TransportContract.M_LIST_CHATS, null, null));
+    t.start();
+    Thread.sleep(300);
+    t.interrupt();
+    t.join(5000);
+
+    assertNotNull("the bridge call answers instead of hanging", out[0]);
+    assertEquals(
+        "and says the bot is not answering",
+        TransportContract.E_BOT_NOT_RUNNING, out[0].getString(TransportContract.K_ERROR));
+  }
+
+  @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
     call(provider, TransportContract.M_STAGE, "tok_pipe4", null);
