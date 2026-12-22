@@ -2,6 +2,7 @@ package com.vanipy.jin;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -178,4 +179,19 @@ public class BotServiceTest {
     }
   }
 
+
+  @Test
+  public void aWorkerThatHasDiedIsReplaced() throws Exception {
+    BotService service = controller().get();
+    java.lang.reflect.Field f = BotService.class.getDeclaredField("worker");
+    f.setAccessible(true);
+    Thread dead = new Thread(() -> {});
+    dead.start();
+    dead.join(2000);
+    f.set(service, dead);
+
+    service.onStartCommand(mode("live"), 0, 1);
+
+    assertNotSame("a worker that has finished is replaced", dead, f.get(service));
+  }
 }
