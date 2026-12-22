@@ -1144,6 +1144,50 @@ public class TransportProviderTest {
         TransportContract.E_UNKNOWN_METHOD, r.getString(TransportContract.K_ERROR));
   }
 
+  /** Puts a ledger entry the way a completed send would, so a retry has something to check. */
+  private void ledgerEntry(String token, String handle, String fileSha) {
+    String canon = "send|" + handle + "||x.bin|application/octet-stream";
+    new com.vanipy.jin.transport.SyncLedger(RuntimeEnvironment.getApplication())
+        .put(
+            token,
+            "meta-hash-unused-here",
+            com.vanipy.jin.transport.SyncLedger.sha256Hex(canon.getBytes()),
+            fileSha,
+            "ref-" + token);
+  }
+
+  @Test
+  public void aRetryWhoseBytesWereSweptSaysExpired() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    String handle = "aGFuZGxl";
+    grants.setChatScope(PKG, handle, "send", true);
+    ledgerEntry("tok_retry7", handle, "the-sha-of-what-was-sent");
+    // The retained bytes are gone, and the re-staged bytes never finished draining.
+    stageFile("tok_retry7", ".part", new byte[] {1, 2, 3});
+
+    Bundle c = commitWithFileMeta("tok_retry7", handle);
+
+    assertEquals(
+        "bytes that were swept cannot be re-verified, so the retry is expired, not resent",
+        TransportContract.E_EXPIRED, c.getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aRetryWhoseRetainedBytesCannotBeReadIsRefused() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    String handle = "aGFuZGxl";
+    grants.setChatScope(PKG, handle, "send", true);
+    ledgerEntry("tok_retry8", handle, "the-sha-of-what-was-sent");
+    java.io.File dir = new java.io.File(RuntimeEnvironment.getApplication().getFilesDir(), "stage");
+    dir.mkdirs();
+    new java.io.File(dir, "tok_retry8.bin").mkdirs(); // a directory where the bytes should be
+
+    Bundle c = commitWithFileMeta("tok_retry8", handle);
+
+    assertEquals(
+        TransportContract.E_MALFORMED, c.getString(TransportContract.K_ERROR));
+  }
+
   @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
