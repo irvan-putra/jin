@@ -151,13 +151,6 @@ public class JinProvider extends ContentProvider {
         // ledger entry and returns the original ref, never a duplicate send.
         // A fresh token for the same logical send WOULD duplicate, so the
         // contract forbids it. Only byte/meta mismatches stay TOKEN_REUSED.
-        if (ledger.entry(token) == null) {
-            try {
-                if (ledger.check(token, "") != null) return err(TransportContract.E_TOKEN_REUSED);
-            } catch (SyncLedger.ReuseException e) {
-                return err(TransportContract.E_TOKEN_REUSED);
-            }
-        }
         getContext().getSharedPreferences("transport_stage", 0).edit()
             .putLong("ts." + token, System.currentTimeMillis()).apply();
         Bundle b = ok();
