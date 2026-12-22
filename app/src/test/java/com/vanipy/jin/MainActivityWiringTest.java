@@ -377,10 +377,15 @@ public class MainActivityWiringTest {
   public void aPhoneThatCannotDescribeTheAppStillShowsTheScreen() throws Exception {
     // The version line reads the app's own package; a package manager that cannot answer for it
     // must not stop the screen from opening.
-    org.robolectric.Shadows.shadowOf(RuntimeEnvironment.application.getPackageManager())
-        .removePackage(RuntimeEnvironment.application.getPackageName());
+    org.robolectric.android.controller.ActivityController<MainActivity> c =
+        Robolectric.buildActivity(MainActivity.class);
+    MainActivity a = c.get();
+    a.packageInfo =
+        () -> {
+          throw new IllegalStateException("no such package");
+        };
 
-    Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+    c.setup();
 
     assertNotNull("the screen still opens", a.findViewById(R.id.primaryButton));
     assertFalse("and it is not finishing", a.isFinishing());

@@ -55,6 +55,19 @@ public class MainActivity extends Activity {
      */
     java.util.function.Consumer<Intent> activityStarter = this::startActivity;
 
+    /**
+     * What the version line reads. A field because a package manager that cannot describe the app
+     * cannot be made from a test, and the version line has to survive it.
+     */
+    java.util.function.Supplier<android.content.pm.PackageInfo> packageInfo =
+            () -> {
+                try {
+                    return getPackageManager().getPackageInfo(getPackageName(), 0);
+                } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                    throw new IllegalStateException(e);
+                }
+            };
+
     /** Where the app's own files are written; a test makes this throw to reach the failures. */
     FileWriterFactory fileWriter = FileWriterFactory.REAL;
 
@@ -111,7 +124,7 @@ public class MainActivity extends Activity {
         });
 
         try {
-            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            android.content.pm.PackageInfo pi = packageInfo.get();
             long vc = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
             versionText.setText("jin " + pi.versionName + " (" + vc + ")");
         } catch (Exception ignored) {}
