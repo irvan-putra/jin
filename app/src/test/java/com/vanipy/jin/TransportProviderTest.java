@@ -1248,6 +1248,32 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void aMissingTokenIsRefusedWhereverOneIsAskedFor() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+
+    assertEquals(
+        "staging without a token is not staging",
+        TransportContract.E_BAD_TOKEN,
+        call(provider, TransportContract.M_STAGE, null, null).getString(TransportContract.K_ERROR));
+    assertEquals(
+        "and there is nothing to cancel without one",
+        TransportContract.E_BAD_TOKEN,
+        call(provider, TransportContract.M_CANCEL, null, null).getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aStagingPathWhoseTokenCannotBeOneGivesNoDescriptor() {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+
+    assertNull(
+        "a token that could never be one gets no descriptor",
+        provider.openFile(
+            android.net.Uri.parse(
+                "content://" + TransportContract.AUTHORITY + "/stage/not a token"),
+            "w"));
+  }
+
+  @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
     call(provider, TransportContract.M_STAGE, "tok_pipe4", null);
