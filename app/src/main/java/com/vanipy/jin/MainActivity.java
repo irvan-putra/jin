@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
             pendingPublishToken = savedToken;
             pendingPublishSha = prefs.getString("pending_publish_sha", null);
             Toast.makeText(this, "A publish is still running - reattached to its result", Toast.LENGTH_SHORT).show();
-            pollPublishResult(clock.getAsLong());
+            pollPublishResult(clock.getAsLong(), savedToken);
         } else if (savedToken != null) {
             // Nothing in flight: drop the stale reference. A completed
             // run's DONE stays as the runtime's dedup input, untouched.
@@ -464,7 +464,7 @@ public class MainActivity extends Activity {
             .show();
     }
 
-    private void pollPublishResult(final long tap) {
+    private void pollPublishResult(final long tap, final String token) {
         final Runnable[] poll = new Runnable[1];
         poll[0] = new Runnable() { public void run() {
             File done = new File(getFilesDir(), "PUBLISH_DONE");
@@ -475,7 +475,7 @@ public class MainActivity extends Activity {
                     // token is echoed back by the runtime, so a DONE from an
                     // earlier publish never shows as this one's result.
                     String doneReq = r.optString("request", "");
-                    if (pendingPublishToken == null || !pendingPublishToken.equals(doneReq)) {
+                    if (!token.equals(doneReq)) {
                         if (clock.getAsLong() - tap < 60000) handler.postDelayed(poll[0], 1000);
                         return;
                     }
@@ -607,7 +607,7 @@ public class MainActivity extends Activity {
                 queuePublish(getContentResolver().openInputStream(data.getData()));
                 final long tap = clock.getAsLong();
                 Toast.makeText(this, "Publishing to all served chats...", Toast.LENGTH_SHORT).show();
-                pollPublishResult(tap);
+                pollPublishResult(tap, pendingPublishToken);
             } catch (Exception e) {
                 Toast.makeText(this, "Could not read the picked file: " + e, Toast.LENGTH_LONG).show();
             }
@@ -690,6 +690,15 @@ public class MainActivity extends Activity {
             .show();
     }
 
+    /**
+     * What the read dialog calls an app's commands: the prefix they carry, or "its" when the app
+     * has none. A value of its own rather than a choice buried in a title, so both answers can be
+     * asked for directly.
+     */
+    static String readScopeWords(String prefix) {
+        return prefix.isEmpty() ? "its" : prefix;
+    }
+
     private void showChatGrants(GrantsStore store, String pkg) {
         // The python runtime writes SYNC_CHATS (JSON array of {handle,name})
         // whenever the bot runs; without it we can only note the grant is on.
@@ -697,12 +706,7 @@ public class MainActivity extends Activity {
         try {
             File f = new File(getFilesDir(), "SYNC_CHATS");
             if (f.exists()) {
-                byte[] buf = new byte[(int) f.length()];
-                FileInputStream in = new FileInputStream(f);
-                int off = 0, n;
-                while (off < buf.length && (n = in.read(buf, off, buf.length - off)) > 0) off += n;
-                in.close();
-                JSONArray arr = new JSONArray(new String(buf, 0, off, "UTF-8"));
+                JSONArray arr = new JSONArray(read(f));
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject o = arr.getJSONObject(i);
                     chats.add(new String[]{o.getString("handle"), o.optString("name", o.getString("handle"))});
@@ -728,7 +732,7 @@ public class MainActivity extends Activity {
                 (d, which, isChecked) -> store.setChatScope(pkg, chats.get(which)[0], "send", isChecked))
             .setPositiveButton("Next", (d, w) ->
                 new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                    .setTitle(pkg + " may READ " + (pfx.isEmpty() ? "its" : pfx) + " commands from:")
+                    .setTitle(pkg + " may READ " + readScopeWords(pfx) + " commands from:")
                     .setMultiChoiceItems(labels, recv,
                         (d2, which, isChecked) -> store.setChatScope(pkg, chats.get(which)[0], "recv", isChecked))
                     .setPositiveButton("Done", null)

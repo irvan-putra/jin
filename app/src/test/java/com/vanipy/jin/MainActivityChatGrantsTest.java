@@ -109,4 +109,10 @@ public class MainActivityChatGrantsTest {
 
     assertTrue("tapping the chat allows reading from it", store.isChatRecvGranted(CALLER, HANDLE));
   }
+
+  @Test
+  public void theReadDialogSaysItsOwnWordWhenTheAppHasNoPrefix() {
+    assertEquals("its", MainActivity.readScopeWords(""));
+    assertEquals("the prefix it was given", "/given", MainActivity.readScopeWords("/given"));
+  }
 }
