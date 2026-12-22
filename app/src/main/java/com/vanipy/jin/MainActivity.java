@@ -49,10 +49,16 @@ public class MainActivity extends Activity {
      * Opens the invitation's deep link and says whether the phone had an app for it. A field because
      * a test cannot make the platform refuse an intent, and the refusal is what the user is told.
      */
+    /**
+     * Where the default opener hands its intent. A field because a test cannot make the platform
+     * refuse an intent, and a refusal is the case the opener turns into a "no app" answer.
+     */
+    java.util.function.Consumer<Intent> activityStarter = this::startActivity;
+
     java.util.function.Predicate<String> deepLinkOpener =
             qr -> {
                 try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(qr)));
+                    activityStarter.accept(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(qr)));
                     return true;
                 } catch (Exception e) {
                     return false;
@@ -141,8 +147,16 @@ public class MainActivity extends Activity {
 
     // ---- state + rendering ----------------------------------------------
 
+    /**
+     * Whether the bot's RUNNING marker is there. A field because the marker can go away between
+     * the read that chose the invitation and the invitation's own check, and a test cannot delete
+     * the file inside that gap.
+     */
+    java.util.function.BooleanSupplier botRunning =
+            () -> new File(getFilesDir(), "RUNNING").exists();
+
     private int botState() {
-        if (new File(getFilesDir(), "RUNNING").exists()) return RUNNING;
+        if (botRunning.getAsBoolean()) return RUNNING;
         return botAddr().isEmpty() ? SETUP : READY;
     }
 
@@ -252,7 +266,7 @@ public class MainActivity extends Activity {
     }
 
     private void showInvite() {
-        if (!new File(getFilesDir(), "RUNNING").exists()) {
+        if (!botRunning.getAsBoolean()) {
             Toast.makeText(this, "Start the bot first", Toast.LENGTH_LONG).show();
             return;
         }
@@ -352,12 +366,15 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** The id the menu's accessible action was registered under; nothing else can call it. */
+    int menuAccessActionId = -1;
+
     private void installMenuAccess(View v) {
         v.setOnLongClickListener(view -> {
             drawer.openDrawer(GravityCompat.START);
             return true;
         });
-        ViewCompat.addAccessibilityAction(v, "Open menu", (view, args) -> {
+        menuAccessActionId = ViewCompat.addAccessibilityAction(v, "Open menu", (view, args) -> {
             drawer.openDrawer(GravityCompat.START);
             return true;
         });

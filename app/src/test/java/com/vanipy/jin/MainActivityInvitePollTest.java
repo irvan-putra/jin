@@ -90,6 +90,28 @@ public class MainActivityInvitePollTest {
   }
 
   @Test
+  public void aPhoneThatRefusesTheLinkSaysToScanInstead() throws Exception {
+    MainActivity a = (MainActivity) runningActivity();
+    // The default opener, with the platform refusing the intent: this is the case its catch is
+    // for, and the case the user is told about.
+    a.activityStarter =
+        i -> {
+          throw new IllegalStateException("no activity takes " + i.getDataString());
+        };
+
+    ((Button) a.findViewById(R.id.primaryButton)).performClick();
+    invitationReady(a);
+    idle(600);
+    ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle(50);
+
+    String toast = ShadowToast.getTextOfLatestToast();
+    assertTrue(
+        "a link nothing on the phone takes is answered the same way as a missing app: " + toast,
+        toast != null && toast.startsWith("Delta Chat app not found"));
+  }
+
+  @Test
   public void openingItWithoutDeltaChatOnThePhoneSaysToScanInstead() throws Exception {
     MainActivity a = (MainActivity) runningActivity();
     final String[] tried = new String[1];
