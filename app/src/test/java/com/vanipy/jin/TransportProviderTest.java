@@ -1361,6 +1361,22 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void aPackageThatPublishesAnEmptyListOfSignersIsRefused() throws Exception {
+    PackageInfo pi = new PackageInfo();
+    pi.packageName = "com.fake.emptysigs";
+    pi.signingInfo = null;
+    pi.signatures = new Signature[0]; // the field is there, and says nothing
+    PackageManager pm = RuntimeEnvironment.getApplication().getPackageManager();
+    shadowOf(pm).installPackage(pi);
+    shadowOf(pm).setPackagesForUid(UID, "com.fake.emptysigs");
+
+    Bundle r = call(provider, TransportContract.M_STAGE, "tok_emptysigs", null);
+
+    assertFalse(
+        "an empty list of signers identifies nothing", r.getBoolean(TransportContract.K_OK));
+  }
+
+  @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
     call(provider, TransportContract.M_STAGE, "tok_pipe4", null);
