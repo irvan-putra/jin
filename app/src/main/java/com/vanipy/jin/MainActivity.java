@@ -59,14 +59,11 @@ public class MainActivity extends Activity {
      * What the version line reads. A field because a package manager that cannot describe the app
      * cannot be made from a test, and the version line has to survive it.
      */
-    java.util.function.Supplier<android.content.pm.PackageInfo> packageInfo =
-            () -> {
-                try {
-                    return getPackageManager().getPackageInfo(getPackageName(), 0);
-                } catch (android.content.pm.PackageManager.NameNotFoundException e) {
-                    throw new IllegalStateException(e);
-                }
-            };
+    interface PackageInfoSource {
+        android.content.pm.PackageInfo get() throws Exception;
+    }
+
+    PackageInfoSource packageInfo = () -> getPackageManager().getPackageInfo(getPackageName(), 0);
 
     /** Where the app's own files are written; a test makes this throw to reach the failures. */
     FileWriterFactory fileWriter = FileWriterFactory.REAL;
