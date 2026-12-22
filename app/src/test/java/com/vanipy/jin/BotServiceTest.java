@@ -214,4 +214,24 @@ public class BotServiceTest {
         "the worker's failure is written down instead of vanishing",
         log.exists() && log.length() > 0);
   }
+
+  @Test
+  public void aWorkerFailureThatCannotBeLoggedIsStillSwallowed() throws Exception {
+    BotService service = controller().get();
+    service.workerBody =
+        mode -> {
+          throw new IllegalStateException("the interpreter refused to start");
+        };
+    service.writer =
+        (f, append) -> {
+          throw new java.io.IOException("no space left");
+        };
+
+    service.onStartCommand(mode("live"), 0, 1);
+
+    // Nothing to assert beyond the service still answering: the failure that could not be written
+    // down must not take the service with it.
+    assertEquals(
+        android.app.Service.START_STICKY, service.onStartCommand(mode("live"), 0, 1));
+  }
 }
