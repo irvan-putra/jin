@@ -345,4 +345,16 @@ public class MainActivityWiringTest {
             && ShadowToast.getTextOfLatestToast().contains("A publish is still running"));
   }
 
+
+  @Test
+  public void aStateFileThatCannotBeReadReadsAsNoState() throws Exception {
+    new File(dir(), "bot_state.json").mkdirs(); // a directory where the state should be
+
+    Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+
+    assertTrue(
+        "a state that cannot be read is no state at all: "
+            + ((TextView) a.findViewById(R.id.statusTitle)).getText(),
+        ((TextView) a.findViewById(R.id.statusTitle)).getText().toString().contains("Set up"));
+  }
 }

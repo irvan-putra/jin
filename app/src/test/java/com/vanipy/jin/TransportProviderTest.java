@@ -1274,6 +1274,45 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void anOverflowedStageIsRefusedWithoutWaitingForADrain() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    String handle = "aGFuZGxl";
+    grants.setChatScope(PKG, handle, "send", true);
+    call(provider, TransportContract.M_STAGE, "tok_over1", null);
+    stageFile("tok_over1", ".part", new byte[] {1, 2, 3});
+    stageFile("tok_over1", ".overflow", null); // the drain gave up on the size
+
+    Bundle c = commitWithFileMeta("tok_over1", handle);
+
+    assertEquals(
+        TransportContract.E_FILE_TOO_LARGE, c.getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aStaleAliveMarkerMeansTheBotIsNotRunning() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    botAlive();
+    java.io.File alive =
+        new java.io.File(RuntimeEnvironment.getApplication().getFilesDir(), "SYNC_ALIVE");
+    alive.setLastModified(System.currentTimeMillis() - 60000); // last seen a minute ago
+
+    Bundle r = call(provider, TransportContract.M_LIST_CHATS, null, null);
+
+    assertEquals(
+        TransportContract.E_BOT_NOT_RUNNING, r.getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aCallerWithNoPackagesIsRefused() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    ShadowBinder.setCallingUid(999999); // a uid no package is installed under
+
+    Bundle r = call(provider, TransportContract.M_STAGE, "tok_nopkg", null);
+
+    assertFalse("no package, no identity, no call", r.getBoolean(TransportContract.K_OK));
+  }
+
+  @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
     call(provider, TransportContract.M_STAGE, "tok_pipe4", null);
