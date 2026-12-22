@@ -167,4 +167,36 @@ public class MainActivityInvitePollTest {
         "ten seconds without an answer is reported, not waited out forever: " + toast,
         toast != null && toast.startsWith("QR not ready"));
   }
+
+  @Test
+  public void aDoneMarkerWithoutADrawingKeepsWaiting() throws Exception {
+    Activity a = runningActivity();
+    File dir = RuntimeEnvironment.application.getFilesDir();
+
+    ((Button) a.findViewById(R.id.primaryButton)).performClick();
+    new File(dir, "INVITE_DONE").createNewFile();
+    idle(600);
+
+    assertNull("there is nothing to show yet", ShadowAlertDialog.getLatestAlertDialog());
+  }
+
+  @Test
+  public void aDrawingOlderThanTheTapKeepsWaiting() throws Exception {
+    Activity a = runningActivity();
+    File dir = RuntimeEnvironment.application.getFilesDir();
+
+    ((Button) a.findViewById(R.id.primaryButton)).performClick();
+    File svg = new File(dir, "invite.svg");
+    try (FileWriter w = new FileWriter(svg)) {
+      w.write("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"></svg>");
+    }
+    // Left over from an earlier tap, not the answer to this one.
+    svg.setLastModified(System.currentTimeMillis() - 60000);
+    new File(dir, "INVITE_DONE").createNewFile();
+    idle(600);
+
+    assertNull(
+        "a drawing from before the tap is not this tap's answer",
+        ShadowAlertDialog.getLatestAlertDialog());
+  }
 }

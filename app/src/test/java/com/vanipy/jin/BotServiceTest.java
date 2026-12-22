@@ -3,6 +3,7 @@ package com.vanipy.jin;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -153,5 +154,27 @@ public class BotServiceTest {
     assertEquals(
         "the service still stays sticky", android.app.Service.START_STICKY,
         service.onStartCommand(mode("live"), 0, 1));
+  }
+
+  @Test
+  public void aWorkerThatIsStillAliveIsNotStartedTwice() throws Exception {
+    BotService service = controller().get();
+    java.lang.reflect.Field f = BotService.class.getDeclaredField("worker");
+    f.setAccessible(true);
+    Thread alive = new Thread(() -> {
+      try {
+        Thread.sleep(5000);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    });
+    alive.start();
+    f.set(service, alive);
+    try {
+      service.onStartCommand(mode("live"), 0, 1);
+      assertSame("the worker that was already running is the one still there", alive, f.get(service));
+    } finally {
+      alive.interrupt();
+    }
   }
 }
