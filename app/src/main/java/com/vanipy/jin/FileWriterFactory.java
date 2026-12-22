@@ -11,7 +11,7 @@ import java.io.Writer;
  * fail, and a full disk is exactly the case the catches around those writes exist for. Production
  * uses {@link #REAL}; a test substitutes one that throws.
  */
-interface FileWriterFactory {
+public interface FileWriterFactory {
 
   Writer open(File f, boolean append) throws IOException;
 

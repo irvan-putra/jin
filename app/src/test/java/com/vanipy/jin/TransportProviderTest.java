@@ -916,6 +916,97 @@ public class TransportProviderTest {
     assertTrue("the drain thread ran and marked the stage done", done.exists());
   }
 
+  private Bundle textCommit(String token, String handle) throws Exception {
+    Bundle meta = new Bundle();
+    meta.putString(
+        TransportContract.K_META,
+        "{\"chat\":\"" + handle + "\",\"text\":\"hi\",\"ts\":" + System.currentTimeMillis() + "}");
+    return call(provider, TransportContract.M_COMMIT, token, meta);
+  }
+
+  @Test
+  public void aRequestThatCannotBeWrittenIsRefusedVisibly() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    String handle = "aGFuZGxl";
+    grants.setChatScope(PKG, handle, "send", true);
+    provider.writer =
+        (f, append) -> {
+          throw new java.io.IOException("no space left");
+        };
+
+    Bundle c = textCommit("tok_write1", handle);
+
+    assertEquals(
+        "a disk that refuses the request is reported, not swallowed",
+        TransportContract.E_MALFORMED, c.getString(TransportContract.K_ERROR));
+    assertFalse(
+        "and no half-written request is left for the bot",
+        new java.io.File(RuntimeEnvironment.getApplication().getFilesDir(), "SYNC_REQ_tok_write1")
+            .exists());
+  }
+
+  @Test
+  public void aRequestThatCannotBeMovedIntoPlaceIsRefusedVisibly() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    String handle = "aGFuZGxl";
+    grants.setChatScope(PKG, handle, "send", true);
+    provider.renamer = (from, to) -> false;
+
+    Bundle c = textCommit("tok_write2", handle);
+
+    assertEquals(
+        TransportContract.E_MALFORMED, c.getString(TransportContract.K_ERROR));
+    assertFalse(
+        "the temporary file is not left behind",
+        new java.io.File(
+                RuntimeEnvironment.getApplication().getFilesDir(), "SYNC_REQ_tok_write2.tmp")
+            .exists());
+  }
+
+  @Test
+  public void aBridgeRequestThatCannotBeWrittenIsRefusedVisibly() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    botAlive();
+    provider.writer =
+        (f, append) -> {
+          throw new java.io.IOException("no space left");
+        };
+
+    Bundle r = call(provider, TransportContract.M_LIST_CHATS, null, null);
+
+    assertEquals(
+        TransportContract.E_MALFORMED, r.getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aBridgeRequestThatCannotBeMovedIsRefusedVisibly() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    botAlive();
+    provider.renamer = (from, to) -> false;
+
+    Bundle r = call(provider, TransportContract.M_LIST_CHATS, null, null);
+
+    assertEquals(
+        TransportContract.E_MALFORMED, r.getString(TransportContract.K_ERROR));
+  }
+
+  @Test
+  public void aPipeThatCannotBeMadeGivesNoDescriptor() {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    call(provider, TransportContract.M_STAGE, "tok_pipe6", null);
+    provider.pipeFactory =
+        () -> {
+          throw new java.io.IOException("no pipes left");
+        };
+
+    assertNull(
+        "a pipe that cannot be made is reported as no descriptor, not a broken one",
+        provider.openFile(
+            android.net.Uri.parse(
+                "content://" + TransportContract.AUTHORITY + "/stage/tok_pipe6"),
+            "w"));
+  }
+
   @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);

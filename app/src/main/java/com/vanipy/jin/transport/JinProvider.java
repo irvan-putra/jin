@@ -13,6 +13,8 @@ import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
 
+import com.vanipy.jin.FileWriterFactory;
+
 import org.json.JSONObject;
 
 import java.io.File;
@@ -33,9 +35,20 @@ public class JinProvider extends ContentProvider {
     private static final long BRIDGE_TIMEOUT_MS = 20000;
     private static final long BRIDGE_POLL_MS = 250;
 
+    /** A pipe a test can refuse, so the failure that returns no descriptor is reachable. */
+    public interface PipeFactory {
+        ParcelFileDescriptor[] create() throws IOException;
+    }
+
     private GrantsStore grants;
     private SyncLedger ledger;
     private File stageDir;
+
+    /** Where this provider writes its request files; a test makes these fail. */
+    public FileWriterFactory writer = FileWriterFactory.REAL;
+    public java.util.function.BiPredicate<File, File> renamer = File::renameTo;
+    public java.util.function.Predicate<File> deleter = File::delete;
+    public PipeFactory pipeFactory = ParcelFileDescriptor::createPipe;
 
     @Override public boolean onCreate() {
         grants = new GrantsStore(getContext());
@@ -293,11 +306,11 @@ public class JinProvider extends ContentProvider {
                    .put("mime", meta.optString("mime", ""));
             }
             File tmp = new File(getContext().getFilesDir(), "SYNC_REQ_" + token + ".tmp");
-            FileWriter w = new FileWriter(tmp);
+            java.io.Writer w = writer.open(tmp, false);
             w.write(req.toString());
             w.close();
-            if (!tmp.renameTo(new File(getContext().getFilesDir(), "SYNC_REQ_" + token))) {
-                tmp.delete();
+            if (!renamer.test(tmp, new File(getContext().getFilesDir(), "SYNC_REQ_" + token))) {
+                deleter.test(tmp);
                 return err(TransportContract.E_MALFORMED);
             }
         } catch (Exception e) { return err(TransportContract.E_MALFORMED); }
@@ -320,11 +333,11 @@ public class JinProvider extends ContentProvider {
             if (cursor != null) req.put("cursor", cursor);
             if (pkg != null) req.put("pkg", pkg);
             File tmp = new File(getContext().getFilesDir(), "SYNC_REQ_" + id + ".tmp");
-            FileWriter w = new FileWriter(tmp);
+            java.io.Writer w = writer.open(tmp, false);
             w.write(req.toString());
             w.close();
-            if (!tmp.renameTo(new File(getContext().getFilesDir(), "SYNC_REQ_" + id))) {
-                tmp.delete();
+            if (!renamer.test(tmp, new File(getContext().getFilesDir(), "SYNC_REQ_" + id))) {
+                deleter.test(tmp);
                 return err(TransportContract.E_MALFORMED);
             }
         } catch (Exception e) { return err(TransportContract.E_MALFORMED); }
@@ -387,7 +400,7 @@ public class JinProvider extends ContentProvider {
         final String token = uri.getPathSegments().get(1);
         if (!validToken(token) || !stageTokenLive(token)) return null;
         try {
-            final ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
+            final ParcelFileDescriptor[] pipe = pipeFactory.create();
             final File part = new File(stageDir, token + ".part");
             final File overflow = new File(stageDir, token + ".overflow");
             stageDir.mkdirs();
