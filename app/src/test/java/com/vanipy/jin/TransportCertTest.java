@@ -99,4 +99,26 @@ public class TransportCertTest {
     assertFalse(r.getBoolean(TransportContract.K_OK));
     assertEquals(TransportContract.E_NOT_AUTHORIZED, r.getString(TransportContract.K_ERROR));
   }
+
+  /** A package that publishes its signers the way a modern Android package does. */
+  private static PackageInfo withSigningInfo(String pkg, byte[] sigBytes) throws Exception {
+    PackageInfo pi = new PackageInfo();
+    pi.packageName = pkg;
+    android.content.pm.SigningInfo signingInfo = new android.content.pm.SigningInfo();
+    shadowOf(signingInfo).setSignatures(new Signature[] {new Signature(sigBytes)});
+    pi.signingInfo = signingInfo;
+    pi.signatures = null;
+    return pi;
+  }
+
+  @Test
+  public void aCertificateReadFromTheSigningInfoIsTheSameCaller() throws Exception {
+    install(withSigningInfo(PKG, CERT_BYTES));
+    grants.setEnabled(PKG, cert, true, "/x");
+
+    Bundle r = capabilities();
+
+    assertFalse("the caller is authenticated", r.getString(TransportContract.K_ERROR) != null);
+    assertEquals("and pinned to the certificate it presented", cert, grants.seenApps().get(0).cert);
+  }
 }
