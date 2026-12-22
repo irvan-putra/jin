@@ -1048,6 +1048,37 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void aUidSharedByTwoPackagesIsRefused() throws Exception {
+    shadowOf(RuntimeEnvironment.getApplication().getPackageManager())
+        .setPackagesForUid(UID, PKG, "com.fake.other");
+
+    Bundle r = call(provider, TransportContract.M_STAGE, "tok_shared", null);
+
+    assertFalse(
+        "a uid two packages share cannot be pinned to one signing cert",
+        r.getBoolean(TransportContract.K_OK));
+  }
+
+  @Test
+  public void aPackageWithNoSignersIsRefused() throws Exception {
+    PackageInfo pi = new PackageInfo();
+    pi.packageName = "com.fake.unsigned";
+    android.content.pm.SigningInfo si = new android.content.pm.SigningInfo();
+    shadowOf(si).setSignatures(new Signature[0]);
+    pi.signingInfo = si;
+    pi.signatures = null;
+    PackageManager pm = RuntimeEnvironment.getApplication().getPackageManager();
+    shadowOf(pm).installPackage(pi);
+    shadowOf(pm).setPackagesForUid(UID, "com.fake.unsigned");
+
+    Bundle r = call(provider, TransportContract.M_STAGE, "tok_unsigned", null);
+
+    assertFalse(
+        "a package that publishes no signer has no identity to grant",
+        r.getBoolean(TransportContract.K_OK));
+  }
+
+  @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
     call(provider, TransportContract.M_STAGE, "tok_pipe4", null);
