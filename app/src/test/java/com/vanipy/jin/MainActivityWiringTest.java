@@ -357,4 +357,19 @@ public class MainActivityWiringTest {
             + ((TextView) a.findViewById(R.id.statusTitle)).getText(),
         ((TextView) a.findViewById(R.id.statusTitle)).getText().toString().contains("Set up"));
   }
+
+  @Test
+  public void theProbeLeavesAMenuThatIsAlreadyOpenAlone() throws Exception {
+    new File(dir(), "MENU_PROBE").createNewFile();
+    Activity a = activity(false);
+    androidx.drawerlayout.widget.DrawerLayout drawer = a.findViewById(R.id.drawerLayout);
+    drawer.openDrawer(androidx.core.view.GravityCompat.START);
+
+    // The probe is read on the refresh tick, so let one tick pass with the menu already open.
+    idle(1700);
+
+    assertTrue(
+        "the menu stays open rather than being reopened under the user",
+        drawer.isDrawerOpen(androidx.core.view.GravityCompat.START));
+  }
 }
