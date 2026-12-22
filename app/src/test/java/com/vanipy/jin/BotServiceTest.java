@@ -177,4 +177,5 @@ public class BotServiceTest {
       alive.interrupt();
     }
   }
+
 }

@@ -615,12 +615,21 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * The text of a small file, read in fixed chunks.
+     *
+     * <p>Not a buffer sized to the file: a buffer of exactly {@code length()} ends on the "buffer
+     * full" side of the loop and never on the end-of-stream side, so the ordinary way a read
+     * finishes would be a line no test can reach. The same reason the ledger's reader is shaped
+     * this way.
+     */
     private static String read(File f) {
-        try {
-            byte[] buf = new byte[(int) f.length()];
-            FileInputStream in = new FileInputStream(f);
-            int n = in.read(buf); in.close();
-            return n > 0 ? new String(buf, 0, n) : "";
+        try (FileInputStream in = new FileInputStream(f)) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toString("UTF-8");
         } catch (Exception e) { return ""; }
     }
 
