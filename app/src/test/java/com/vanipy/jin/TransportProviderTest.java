@@ -1216,6 +1216,38 @@ public class TransportProviderTest {
   }
 
   @Test
+  public void aBridgeCallThatNeverGetsAnAnswerGivesUpAtTheDeadline() throws Exception {
+    grants.setEnabled(PKG, CERT_A, true, "/x");
+    botAlive();
+    final java.io.File alive =
+        new java.io.File(RuntimeEnvironment.getApplication().getFilesDir(), "SYNC_ALIVE");
+    // Keep the bot looking alive, so the loop can only end on its deadline and not on staleness.
+    Thread keeper =
+        new Thread(
+            () -> {
+              long end = System.currentTimeMillis() + 25000;
+              while (System.currentTimeMillis() < end) {
+                try {
+                  alive.setLastModified(System.currentTimeMillis());
+                  Thread.sleep(1000);
+                } catch (Exception ignored) {
+                }
+              }
+            });
+    keeper.setDaemon(true);
+    keeper.start();
+
+    long started = System.currentTimeMillis();
+    Bundle r = call(provider, TransportContract.M_LIST_CHATS, null, null);
+    long took = System.currentTimeMillis() - started;
+
+    assertEquals(
+        "no answer by the deadline reads as the bot not running",
+        TransportContract.E_BOT_NOT_RUNNING, r.getString(TransportContract.K_ERROR));
+    assertTrue("it waited the deadline out rather than giving up early: " + took, took >= 19000);
+  }
+
+  @Test
   public void anAppWithoutAGrantCannotWrite() {
     grants.setEnabled(PKG, CERT_A, false, null);
     call(provider, TransportContract.M_STAGE, "tok_pipe4", null);
