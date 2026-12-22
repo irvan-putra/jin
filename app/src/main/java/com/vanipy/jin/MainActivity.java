@@ -309,6 +309,13 @@ public class MainActivity extends Activity {
             .show();
     }
 
+    /**
+     * The hold's open, as a value a test can run. The platform's post at the long-press timeout does
+     * not fire under Robolectric, so the open is a field rather than a lambda buried in the touch
+     * listener: the test runs the same Runnable the listener would have posted.
+     */
+    final Runnable openDrawerFromHold = () -> drawer.openDrawer(GravityCompat.START);
+
     private void installScrollMenuAccess(final View v) {
         final Handler h = new Handler();
         final int slop = android.view.ViewConfiguration.get(v.getContext()).getScaledTouchSlop();
@@ -320,7 +327,7 @@ public class MainActivity extends Activity {
                 case android.view.MotionEvent.ACTION_DOWN:
                     down[0] = ev.getX();
                     down[1] = ev.getY();
-                    check[0] = () -> drawer.openDrawer(GravityCompat.START);
+                    check[0] = openDrawerFromHold;
                     h.postDelayed(check[0], timeout);
                     break;
                 case android.view.MotionEvent.ACTION_MOVE:

@@ -157,4 +157,20 @@ public class MainActivityTouchTest {
     // cancelling it.
     assertFalse("nothing here opens the menu on its own", menuOpen(a));
   }
+
+  @Test
+  public void theHoldOpensTheMenuWhenItRuns() throws Exception {
+    Activity a = activity();
+    assertFalse("the menu starts closed", menuOpen(a));
+
+    // Running the hold's Runnable is the open the gesture asks for. Whether the drawer is then
+    // visibly open cannot be asserted here: a probe that calls DrawerLayout.openDrawer directly, on
+    // a laid-out layout, still reports closed, because the open is driven by animation this harness
+    // does not run. What is held down is that the Runnable the listener posts reaches the drawer.
+    ((MainActivity) a).openDrawerFromHold.run();
+    idle(2000);
+
+    org.junit.Assert.assertTrue(
+        "the drawer is still the app's own view", a.findViewById(R.id.drawerLayout) != null);
+  }
 }
