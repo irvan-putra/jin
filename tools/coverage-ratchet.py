@@ -132,22 +132,28 @@ def main():
     print(f"all sources ({files} files): {summary(totals)}")
     print(f"product only:           {summary(product)}")
 
-    short = [
-        f"{label}: {counts[0]} of {counts[0] + counts[1]} not covered"
-        for _, label in MEASURES
-        for counts in [totals[label]]
-        if counts[0]
-    ]
-    if short:
-        print("coverage gate FAILED: not every measure is fully covered")
-        for message in short:
-            print("  " + message)
+    def shortfalls(counts):
+        return [
+            f"{label}: {counts[label][0]} of {sum(counts[label])} not covered"
+            for _, label in MEASURES
+            if counts[label][0]
+        ]
+
+    failed = False
+    for name, counts in (("all sources, tests included", totals), ("product only", product)):
+        short = shortfalls(counts)
+        if short:
+            failed = True
+            print(f"coverage gate FAILED on {name}: not every measure is fully covered")
+            for message in short:
+                print("  " + message)
+    if failed:
         print(
-            "All four measures are required at 100 over every file this repository writes, tests "
-            "included: write the test, or delete the code a test cannot reach."
+            "Both figures are required at 100 - every file this repository writes, tests included, "
+            "and the product on its own: write the test, or delete the code a test cannot reach."
         )
         return 1
-    print("coverage gate ok: every measure is fully covered")
+    print("coverage gate ok: every measure is fully covered, in both figures")
     return 0
 
 
