@@ -19,6 +19,8 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.FileWriter;
+import java.io.IOException;
+import java.nio.file.Files;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -61,6 +63,23 @@ public class MainActivityRenderTest {
         return freshActivity();
     }
 
+    // Renders land in a directory the JVM creates for this run, never a fixed
+    // path: two runs, or two runners, would otherwise write over each other,
+    // and a fixed /tmp path is a promise the machine may not keep.
+    private static final File OUT = renderDir();
+
+    private static File renderDir() {
+        try {
+            return Files.createTempDirectory("jin-render-").toFile();
+        } catch (IOException e) {
+            throw new IllegalStateException("no temporary directory for renders", e);
+        }
+    }
+
+    private static String render(String name) {
+        return new File(OUT, name).getPath();
+    }
+
     private static void renderToPng(Activity a, String path) throws Exception {
         View root = a.getWindow().getDecorView();
         int w = 1080, h = 2340;
@@ -87,12 +106,12 @@ public class MainActivityRenderTest {
         assertEquals("Create bot account", text(a, R.id.primaryButton));
         assertEquals(View.GONE, a.findViewById(R.id.publishButton).getVisibility());
         assertEquals(View.GONE, a.findViewById(R.id.stopButton).getVisibility());
-        renderToPng(a, "/tmp/jin-0-setup.png");
+        renderToPng(a, render("jin-0-setup.png"));
         // Accessibility check: 1.3x font scale must still lay out without
         // pushing controls off the screen (the content scrolls instead).
         RuntimeEnvironment.setFontScale(1.3f);
         Activity big = freshActivity();
-        renderToPng(big, "/tmp/jin-0-setup-fontscale.png");
+        renderToPng(big, render("jin-0-setup-fontscale.png"));
         RuntimeEnvironment.setFontScale(1.0f);
     }
 
@@ -104,7 +123,7 @@ public class MainActivityRenderTest {
         assertEquals("Start bot", text(a, R.id.primaryButton));
         assertTrue(text(a, R.id.statusText).contains(FIXTURE_ADDR));
         assertEquals(View.GONE, a.findViewById(R.id.publishButton).getVisibility());
-        renderToPng(a, "/tmp/jin-1-ready.png");
+        renderToPng(a, render("jin-1-ready.png"));
     }
 
     @Test
@@ -116,7 +135,7 @@ public class MainActivityRenderTest {
         assertEquals("Serving 2 chats.", text(a, R.id.statusMeta));
         assertEquals(View.VISIBLE, a.findViewById(R.id.publishButton).getVisibility());
         assertEquals(View.VISIBLE, a.findViewById(R.id.stopButton).getVisibility());
-        renderToPng(a, "/tmp/jin-2-running.png");
+        renderToPng(a, render("jin-2-running.png"));
     }
 
     @Test
@@ -187,7 +206,7 @@ public class MainActivityRenderTest {
         pane.layout(0, 0, pw, ph);
         Bitmap pb = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
         pane.draw(new Canvas(pb));
-        File pout = new File("/tmp/jin-3-menu.png");
+        File pout = new File(render("jin-3-menu.png"));
         try (FileOutputStream f = new FileOutputStream(pout)) {
             pb.compress(Bitmap.CompressFormat.PNG, 100, f);
         }
