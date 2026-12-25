@@ -33,8 +33,7 @@ Global ordering of history lives in the ops' HLC stamps, kept untouched
 inside each op.
 
 Local file today. The Turso cloud step is a constructor change to
-TursoHTTPStore (same interface). Cloud path is untested until the user
-creates/approves a Turso database.
+TursoHTTPStore (same interface).
 """
 
 import json

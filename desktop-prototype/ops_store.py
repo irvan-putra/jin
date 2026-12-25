@@ -11,7 +11,6 @@ ordering lives in the ops' HLC stamps, kept untouched inside payload.
 
 Local file today. The Turso cloud step is a constructor change
 (url="libsql://<db>.turso.io", auth_token=...); the interface is identical.
-Cloud path is untested until the user creates/approves a Turso database.
 """
 
 import json
