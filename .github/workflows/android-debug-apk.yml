@@ -65,6 +65,11 @@ jobs:
           retention-days: 5
 
   identity:
+    # The reusable workflow asks for contents: read, and a caller whose own
+    # permissions do not grant it fails at startup with no job and no log. The
+    # job asks for it here so it does not depend on what its host workflow grants.
+    permissions:
+      contents: read
     # Every commit a push carries is authored and committed by somebody this
     # repository records, and the guard files it carries are patuh's copies.
     # The check itself lives in cetakan so it can be fixed in one place.
