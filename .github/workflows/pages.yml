@@ -17,6 +17,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: The site's pages run without throwing
+        # Drives web/ in a real browser for a minute: a page whose own script throws passes every
+        # other check here and shows a reader a blank block. The binary is pinned in
+        # tools/bootstrap.py. Added 2026-12-26.
+        run: |
+          python3 tools/bootstrap.py
+          python3 tools/bombadil_check.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
