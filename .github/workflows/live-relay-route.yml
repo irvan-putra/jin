@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: jin-live-relay-route
+  group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:

@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: jin-ui-smoke
+  group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
