@@ -25,8 +25,8 @@ names are printed on every run.
 
 Usage
 -----
-    python3 tools/coverage-ratchet.py
-    python3 tools/coverage-ratchet.py --report path/to/jacocoTestReport.xml
+    python3 tools/coverage-gate.py
+    python3 tools/coverage-gate.py --report path/to/jacocoTestReport.xml
 """
 
 import argparse
