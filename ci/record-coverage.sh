@@ -3,15 +3,13 @@
 # second writer of the same file.
 #
 #     ci/record-coverage.sh python3 tools/coverage_point.py --jacoco path/to/jacocoTestReport.xml
-#     ci/record-coverage.sh python3 ci/coverage_point.py --coverage-json coverage.json
 #
-# The Code checks job and the emulator job both write this one file on the same push, and two
-# pushes can land at the same moment, so one of them usually loses. Retrying on the same commit
-# cannot recover: that commit's parent is the old head, so every later push from it is rejected
-# again and the run's point is silently dropped. Each retry here moves this branch onto the
-# remote's head first, takes the remote's file, and re-applies this run's point to it. The
-# appender is idempotent on the run id, so a retry after a push that did land records nothing a
-# second time.
+# Two runs can write this one file at the same moment, so one of them usually loses. Retrying on
+# the same commit cannot recover: that commit's parent is the old head, so every later push from
+# it is rejected again and the run's point is silently dropped. Each retry here moves the branch
+# onto the remote's head properly - a hard reset, so the tree is the remote's and not this
+# checkout's - and then re-applies this run's point to that tree. The appender is idempotent on
+# the run id, so a retry after a push that did land records nothing a second time.
 #
 # Exits non-zero when no attempt could push: a run whose point never reached the history must not
 # look green.
@@ -33,6 +31,18 @@ attempts=${COVERAGE_ATTEMPTS:-5}
 git config user.name irvan-putra
 git config user.email irvan.putra@gmail.com
 
+# A record commit may touch the history file and nothing else. The retry below once committed a
+# tree built from an older checkout, which deleted every file the branch had gained since that
+# checkout - sapa and bidik lost test files to it on 27 December 2026. This refuses that commit
+# instead of pushing it.
+only_history() {
+    other=$(git show --name-only --format='' HEAD | awk -v h="$history" 'NF && $0 != h { print; exit }')
+    if [ -n "$other" ]; then
+        echo "refusing to record: this commit would change $other as well as $history" >&2
+        exit 1
+    fi
+}
+
 attempt=1
 while :; do
     "$@"
@@ -42,6 +52,7 @@ while :; do
         exit 0
     fi
     git commit -q -m "chore: record this run's coverage"
+    only_history
     if git push -q "$remote" "HEAD:$branch"; then
         echo "pushed this run's coverage record (attempt $attempt)"
         exit 0
@@ -51,7 +62,6 @@ while :; do
         exit 1
     fi
     git fetch -q "$remote" "$branch"
-    git reset -q --soft "$remote/$branch"
-    git checkout -q "$remote/$branch" -- "$history"
+    git reset -q --hard "$remote/$branch"
     attempt=$((attempt + 1))
 done
