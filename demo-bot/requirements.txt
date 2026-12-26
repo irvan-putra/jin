@@ -1,8 +1,7 @@
 # The client is the senyap fork (chatmail/core, irvan-putra/senyap) at a pinned sha:
 # it carries the PinnedMessagesChanged event the published 2.69.0 wheel does not.
 deltachat-rpc-client @ git+https://github.com/irvan-putra/senyap@9a505d8a70f951573f6bd6a51c9379f3bff40f7c#subdirectory=deltachat-rpc-client
-# The server stays the upstream 2.69.0 wheel, which is the same binary senyap builds
-# from. senyap's own build is at releases/tag/rpc-server-musl-20261124-1232 if we
-# would rather run that.
-deltachat-rpc-server==2.69.0
+# The server is not a wheel here: senyap publishes its own static musl build
+# (rpc-server-musl-20261124-1232) and tools/fetch-rpc-server.sh installs it
+# with its sha256 checked, so both halves come from the fork.
 cryptography==43.0.3
