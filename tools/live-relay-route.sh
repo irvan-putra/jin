@@ -10,7 +10,8 @@
 set -e
 JIN=com.vanipy.jin
 
-pip install -q deltachat-rpc-client==2.69.0 deltachat-rpc-server==2.69.0
+# the client is the senyap fork at a pinned sha; the server is upstream 2.69.0
+pip install -q "deltachat-rpc-client @ git+https://github.com/irvan-putra/senyap@9a505d8a70f951573f6bd6a51c9379f3bff40f7c#subdirectory=deltachat-rpc-client" deltachat-rpc-server==2.69.0
 
 test -n "$JIN_RELAY_A_ADDR" && test -n "$JIN_RELAY_A_PASSWORD" \
   && test -n "$JIN_RELAY_B_ADDR" && test -n "$JIN_RELAY_B_PASSWORD" \
