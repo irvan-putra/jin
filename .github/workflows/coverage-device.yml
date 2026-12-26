@@ -16,7 +16,7 @@ permissions:
 # One group per ref: a shared group let a dispatch on one branch cancel the run on another.
 concurrency:
   group: jin-coverage-device-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   coverage:
