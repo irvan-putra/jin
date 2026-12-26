@@ -1,8 +1,13 @@
 name: pages
 
 on:
-  push:
+  # This deploy waits for the coverage gate rather than running beside it: a green site
+  # built on a red gate is the same lie as a check that never runs.
+  workflow_run:
+    workflows: ["coverage-device"]
+    types: [completed]
     branches: [main]
+  workflow_dispatch:
   workflow_dispatch:
 
 permissions:
@@ -11,6 +16,7 @@ permissions:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
