@@ -120,3 +120,7 @@ Ideas and corrections, not built yet.
 ---
 
 Built with AI assistance (Instinct and others). Not everything has been reviewed by Irvan.
+
+- [#8 Android checks: all four coverage measures at 100%, gated so the scope can only grow](https://github.com/irvan-putra/jin/issues/8)
+- [#11 Test the ops store's cloud path against a real libSQL endpoint](https://github.com/irvan-putra/jin/issues/11)
+- [#12 Drive the site in a real browser before it deploys](https://github.com/irvan-putra/jin/issues/12)
