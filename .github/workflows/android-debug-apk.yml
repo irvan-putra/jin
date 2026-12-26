@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: jin-android-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
