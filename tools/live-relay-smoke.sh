@@ -10,8 +10,11 @@ set -e
 JIN=com.vanipy.jin
 export LIVE_ECHO_TOKEN="live-echo-$(date +%s)"
 
-# the client is the senyap fork at a pinned sha; the server is upstream 2.69.0
-pip install -q "deltachat-rpc-client @ git+https://github.com/irvan-putra/senyap@9a505d8a70f951573f6bd6a51c9379f3bff40f7c#subdirectory=deltachat-rpc-client" deltachat-rpc-server==2.69.0
+# both halves come from the senyap fork: the client as a git pin, the server
+# as its published static build, installed with the hash checked
+pip install -q "deltachat-rpc-client @ git+https://github.com/irvan-putra/senyap@9a505d8a70f951573f6bd6a51c9379f3bff40f7c#subdirectory=deltachat-rpc-client"
+sh tools/fetch-rpc-server.sh bin
+export PATH="$PWD/bin:$PATH"
 
 # Witness first, so it is listening before the app sends.
 rm -f WITNESS_RESULT

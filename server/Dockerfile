@@ -8,6 +8,20 @@ WORKDIR /srv/jin
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
+# The RPC server comes from the senyap fork's release, not a wheel: same URL and
+# hash as tools/fetch-rpc-server.sh, done in python so the slim image needs no
+# curl. A changed binary fails the build.
+RUN python - <<'INNER'
+import hashlib, os, urllib.request
+url = "https://github.com/irvan-putra/senyap/releases/download/rpc-server-musl-20261124-1232/deltachat-rpc-server"
+sha = "68f683d158dd07ef8bb3be4c07f4796b33e7a08081881847c04952cf8a824bb8"
+data = urllib.request.urlopen(url, timeout=180).read()
+if hashlib.sha256(data).hexdigest() != sha:
+    raise SystemExit("senyap rpc-server hash mismatch")
+open("/usr/local/bin/deltachat-rpc-server", "wb").write(data)
+os.chmod("/usr/local/bin/deltachat-rpc-server", 0o755)
+INNER
+
 COPY app ./app
 COPY tests ./tests
 
