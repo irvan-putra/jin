@@ -112,7 +112,7 @@ jobs:
       # The gate, shown but not yet wired: a ratchet on instructions, branches, functions and lines.
       # All four must be at 100% - no exclusions, no ignore lists - and every measure's covered count
       # must be at or above its record in tools/coverage-baseline.json; a measure missing from either
-      # fails, so the gate's scope can only grow. See tools/coverage-ratchet.py.
+      # fails, so the gate's scope can only grow. See tools/coverage-gate.py.
       #
       # It fails the run: the suite is at 100% on all four measures, and the record in
       # tools/coverage-baseline.json was taken from this run's artifact. Proven red three ways
@@ -120,7 +120,7 @@ jobs:
       # following, and a new file with no test.
       - name: Coverage gate
         if: always()
-        run: python3 tools/coverage-ratchet.py
+        run: python3 tools/coverage-gate.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
