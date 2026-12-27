@@ -2,12 +2,16 @@
 #
 # The content provider, the boot receiver and the transport package answer to the system, so they
 # are measured on a device and merged with the unit tests' coverage by :app:mergedCoverageReport.
-# The gate over that report is the last step: all four measures at 100%, the same rule the JVM gate
-# in coverage.yml applies. No exclusions, no ignore lists, no baseline to sit on.
+# The gate over that report is the last step: all four measures at 100%, no exclusions, no ignore
+# lists, no baseline to sit on.
 #
-# Manual trigger only. No secrets; contents: write, for the coverage point it records on main.
+# This is the gate. It runs on every push to main and by hand; a pull request gets the fast JVM
+# print in coverage.yml and no gate, because main is the only branch that must be green.
+# No secrets; contents: write, for the coverage point it records on main.
 name: coverage-device
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
