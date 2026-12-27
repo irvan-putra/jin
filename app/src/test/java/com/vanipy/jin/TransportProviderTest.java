@@ -235,7 +235,8 @@ public class TransportProviderTest {
                 String[] names = dir.list();
                 if (names != null)
                   for (String n : names) {
-                    if (!n.startsWith("SYNC_REQ_") || !seenReqs.add(n)) continue;
+                    if (!n.startsWith("SYNC_REQ_") || n.endsWith(".tmp") || !seenReqs.add(n))
+                      continue;
                     answered.incrementAndGet();
                     new java.io.File(dir, n).delete();
                     try {
@@ -293,7 +294,10 @@ public class TransportProviderTest {
                   String[] names = dir.list();
                   if (names != null) {
                     for (String n : names) {
-                      if (!n.startsWith("SYNC_REQ_")) continue;
+                      // A request is written as SYNC_REQ_<id>.tmp and renamed when it is whole; a
+                      // responder that takes the .tmp answers a half-written request and the real one
+                      // never arrives (it flaked the error-passthrough test on the emulator, 27 Dec 2026).
+                      if (!n.startsWith("SYNC_REQ_") || n.endsWith(".tmp")) continue;
                       String id = n.substring("SYNC_REQ_".length());
                       new java.io.File(dir, n).delete();
                       try {
