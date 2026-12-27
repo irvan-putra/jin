@@ -1,0 +1,66 @@
+name: coverage
+
+# The JVM coverage gate on its own: the unit tests, the JaCoCo report, then
+# tools/coverage-gate.py, which requires 100 on all four measures over everything this repository
+# writes - tests included - and prints the product figure beside the total.
+#
+# This repository had no JVM measurement before: coverage-device runs the instrumented half and
+# nothing ran jacocoTestReport. Issue #13 is the goal this file serves.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  # One run per commit: a group keyed on the branch drops a queued run when the branch moves on,
+  # and a gate that never ran is a silent pass.
+  group: ${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      # No Gradle wrapper here: the version comes from the runner setup, pinned to the one this
+      # repository's other workflows use, so the gate builds the same Gradle as they do.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      # Chaquopy's build needs the interpreter it declares, as android-debug-apk.yml does: without
+      # it the build stops before any test runs, so no report and no coverage at all.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      # The tests, then the report, then the gate, each judging what it actually found.
+      - name: Unit tests under coverage
+        run: gradle --no-daemon :app:testDebugUnitTest
+      - name: The JaCoCo report, whatever the tests did
+        if: always()
+        run: gradle --no-daemon :app:jacocoTestReport -x testDebugUnitTest
+      - name: Coverage gate
+        if: always()
+        run: python3 tools/coverage-gate.py
+      - name: Record this run's coverage in the repository
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          test -f app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml || { echo "no jacoco report found, so nothing was recorded"; exit 0; }
+          mkdir -p coverage-point
+          python3 tools/coverage_point.py --jacoco app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml --history coverage-point/point.json
+      - name: Upload this run's point for the recorder
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-point
+          path: coverage-point/point.json
+          if-no-files-found: ignore
+          retention-days: 7
