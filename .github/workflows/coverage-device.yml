@@ -2,10 +2,10 @@
 #
 # The content provider, the boot receiver and the transport package answer to the system, so they
 # are measured on a device and merged with the unit tests' coverage by :app:mergedCoverageReport.
-# The gate over that report is the last step: a ratchet on all four measures, with its baseline in
-# tools/coverage-baseline.json.
+# The gate over that report is the last step: all four measures at 100%, the same rule the JVM gate
+# in coverage.yml applies. No exclusions, no ignore lists, no baseline to sit on.
 #
-# Manual trigger only. No secrets, contents: read.
+# Manual trigger only. No secrets; contents: write, for the coverage point it records on main.
 name: coverage-device
 on:
   workflow_dispatch:
@@ -109,15 +109,13 @@ jobs:
                       if missed_branches:
                           print(f"    branches {', '.join(missed_branches)}")
           SUMMARY
-      # The gate, shown but not yet wired: a ratchet on instructions, branches, functions and lines.
-      # All four must be at 100% - no exclusions, no ignore lists - and every measure's covered count
-      # must be at or above its record in tools/coverage-baseline.json; a measure missing from either
-      # fails, so the gate's scope can only grow. See tools/coverage-gate.py.
+      # The gate: instructions, branches, functions and lines, all four at 100% over the merged
+      # report, with no exclusions and no ignore lists - the same rule coverage.yml applies to the
+      # JVM report. A measure below 100 fails the run. There is no baseline file and no ratchet, so
+      # the gate's scope can only grow by the code being covered. See tools/coverage-gate.py.
       #
-      # It fails the run: the suite is at 100% on all four measures, and the record in
-      # tools/coverage-baseline.json was taken from this run's artifact. Proven red three ways
-      # before it was wired: a covered line taken away, a covered line added without the record
-      # following, and a new file with no test.
+      # The class table and the per-file block above say which lines and which branches; this step
+      # adds no report of its own.
       - name: Coverage gate
         if: always()
         run: python3 tools/coverage-gate.py
