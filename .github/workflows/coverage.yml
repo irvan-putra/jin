@@ -49,7 +49,9 @@ jobs:
         run: gradle --no-daemon :app:jacocoTestReport -x testDebugUnitTest
       - name: Coverage gate
         if: always()
-        run: python3 tools/coverage-gate.py
+        # The script's default is the merged report this repository's device job writes; this
+        # workflow produces the JVM report, so it is named here rather than guessed at.
+        run: python3 tools/coverage-gate.py --report app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml
       - name: Record this run's coverage in the repository
         if: always() && github.event_name != 'pull_request'
         run: |
