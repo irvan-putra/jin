@@ -52,6 +52,45 @@ jobs:
         # The script's default is the merged report this repository's device job writes; this
         # workflow produces the JVM report, so it is named here rather than guessed at.
         run: python3 tools/coverage-gate.py --report app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml
+      - name: Coverage by class, and the missed lines by file
+        if: always()
+        # The gate prints totals. This prints the same report file by file, so the next person
+        # can see which lines are uncovered instead of only how many. Read-only.
+        run: |
+          python3 - <<'SUMMARY'
+          import xml.etree.ElementTree as ET
+
+          report = "app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml"
+          try:
+              root = ET.parse(report).getroot()
+          except OSError:
+              print("no jacoco report found, so there is nothing to list")
+              raise SystemExit(0)
+          rows = []
+          for cls in root.iter("class"):
+              counters = {c.get("type"): (int(c.get("missed") or 0), int(c.get("covered") or 0)) for c in cls}
+              if not counters:
+                  continue
+              line = counters.get("LINE", (0, 0))
+              branch = counters.get("BRANCH", (0, 0))
+              total = line[0] + line[1]
+              rows.append((cls.get("name", "").split("/")[-1],
+                           100.0 * line[1] / total if total else 100.0,
+                           100.0 * branch[1] / (branch[0] + branch[1]) if sum(branch) else 100.0,
+                           line[0]))
+          rows.sort()
+          print(f"{'class':<40}{'line %':>8}{'branch %':>10}{'missed':>8}")
+          for name, lp, bp, missed in rows:
+              print(f"{name:<40}{lp:>8.1f}{bp:>10.1f}{missed:>8}")
+          print()
+          print("missed lines, by file:")
+          for pkg in root.iter("package"):
+              for sf in pkg.iter("sourcefile"):
+                  missed = [l.get("nr") for l in sf.iter("line") if int(l.get("mi") or 0) > 0]
+                  if missed:
+                      print(f"  {sf.get('name')}: {', '.join(missed)}")
+          SUMMARY
+
       - name: Record this run's coverage in the repository
         if: always() && github.event_name != 'pull_request'
         run: |
