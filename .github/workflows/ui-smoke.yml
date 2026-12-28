@@ -1,10 +1,13 @@
 # Real-OS smokes for jin (arm64-only APK: the bundled Delta Chat core has no
 # x86 build). Two hosted routes:
-# - smoke (macos-14): native accelerated arm64 emulator, screenshots the three bot states and
-#   the left menu for pixel inspection. A Mac is the only host GitHub gives an accelerated
-#   arm64 emulator to: the arm64 Linux runner (ubuntu-24.04-arm) was tried on 28 December 2026
-#   and has no KVM, so the emulator never started. The job is manual and continue-on-error - a
-#   red macOS result is visible on the job and cannot fail a run or hold a publish.
+# - smoke (macos-latest): native accelerated arm64 emulator, screenshots the three bot states
+#   and the left menu for pixel inspection, and runs the instrumented menu test on the app as
+#   built. A Mac is the only host GitHub gives an accelerated arm64 emulator to: the arm64 Linux
+#   runner (ubuntu-24.04-arm) was tried on 28 December 2026 and has no KVM, so the emulator never
+#   started. The job is manual and continue-on-error - a red macOS result is visible on the job
+#   and cannot fail a run or hold a publish. It asks for macos-latest rather than macos-14: on
+#   28 December 2026 macos-14 was answered with "The configuration 'macos-14-arm64-us-default' is
+#   not supported" on every run of this account, while macos-latest jobs did acquire runners.
 # - smoke-translated (ubuntu-latest): the google_apis API34 x86_64 image's
 #   ARM->x86 translation runs the real arm64 APK; evidenced working by bidik's
 #   dc-runtime-smoke run 43789868731 (2026-11-16, success, same pattern). This one does not
@@ -30,7 +33,8 @@ jobs:
   smoke:
     # A Mac, because that is the only accelerated arm64 host GitHub offers. Manual and
     # non-blocking; arm64-native.yml carries the arm64 half that every push can run.
-    runs-on: macos-14
+    # macos-latest, not macos-14: macos-14 answers "configuration not supported" here.
+    runs-on: macos-latest
     continue-on-error: true
     timeout-minutes: 45
     steps:
