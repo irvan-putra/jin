@@ -1,0 +1,73 @@
+name: arm64 native
+
+# The arm64 half of jin that every push can run.
+#
+# The APK bundles an arm64-only core, and the routes that exercise it inside Android need an
+# emulator: a Mac for a native accelerated arm64 emulator (manual, non-blocking, ui-smoke.yml), or
+# the ARM-to-x86 translation on ubuntu-latest (smoke-translated, red right now on the menu drag).
+# Neither is something a push can rely on. This job needs no emulator: on GitHub's arm64 Linux
+# runner - free for public repositories - it installs the core and the client, proves the core
+# binary executes on aarch64, and runs the app's Python side natively there.
+#
+# What it does not cover: Chaquopy startup inside Android, the bundled native library as the APK
+# loads it, and the instrumented tests. Those need the emulator. This job is not a substitute for
+# them and does not claim to be.
+on:
+  push:
+    branches: [main]
+    # The record steps write these back to main; none of them is a code change.
+    paths-ignore:
+      - coverage-history.json
+      - coverage-figure.json
+      - coverage-files.json
+      - suite-results.json
+      - relay-log.txt
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  native:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      # 3.10 is the interpreter Chaquopy builds the app's Python half with, so the tests run on
+      # the same version the APK ships.
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.10" }
+      - name: This job is for arm64, and says so before it runs anything
+        run: |
+          set -euo pipefail
+          arch=$(python -c 'import platform; print(platform.machine())')
+          echo "runner architecture: $arch"
+          test "$arch" = "aarch64" || { echo "this job is for arm64, and this runner is $arch" >&2; exit 1; }
+      - name: Install the core and the client
+        # The core is the published 2.69.0 wheel; on this runner pip resolves the manylinux aarch64
+        # build of it. The wheel's file name is printed so the architecture is on the record.
+        run: |
+          set -euo pipefail
+          pip install --no-cache-dir deltachat-rpc-client==2.69.0 deltachat-rpc-server==2.69.0
+          pip show -f deltachat-rpc-server | sed -n '1,8p'
+      - name: The core binary runs natively here
+        run: |
+          set -euo pipefail
+          bin=$(python - <<'PY'
+          import glob, os, sysconfig
+          roots = {sysconfig.get_paths()["purelib"], sysconfig.get_paths()["platlib"]}
+          hits = [h for root in roots for h in glob.glob(os.path.join(root, "deltachat_rpc_server", "deltachat-rpc-server"))]
+          print(hits[0] if hits else "")
+          PY
+          )
+          test -n "$bin" || { echo "no deltachat-rpc-server in the installed wheel" >&2; exit 1; }
+          file "$bin" || true
+          "$bin" --version || "$bin" --help || { echo "the core binary did not execute" >&2; exit 1; }
+      - name: The app's Python side, natively
+        run: cd app/src/main/python && python -m unittest -v

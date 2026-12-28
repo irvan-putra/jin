@@ -1,15 +1,16 @@
 # Real-OS smokes for jin (arm64-only APK: the bundled Delta Chat core has no
-# x86 build). Two hosted routes, both on Linux:
-# - smoke (ubuntu-24.04-arm): native arm64 emulator on GitHub's arm64 Linux image, which
-#   public repositories get at no cost. Screenshots the three bot states and the left menu
-#   for pixel inspection. It was macos-14 until 28 December 2026: a Mac was the only arm64
-#   host on offer then, and macOS is a platform this repository publishes for but does not
-#   use. Whether an arm64 emulator starts there is answered by the run, not assumed - the
-#   KVM step fails the job rather than running without acceleration.
+# x86 build). Two hosted routes:
+# - smoke (macos-14): native accelerated arm64 emulator, screenshots the three bot states and
+#   the left menu for pixel inspection. A Mac is the only host GitHub gives an accelerated
+#   arm64 emulator to: the arm64 Linux runner (ubuntu-24.04-arm) was tried on 28 December 2026
+#   and has no KVM, so the emulator never started. The job is manual and continue-on-error - a
+#   red macOS result is visible on the job and cannot fail a run or hold a publish.
 # - smoke-translated (ubuntu-latest): the google_apis API34 x86_64 image's
 #   ARM->x86 translation runs the real arm64 APK; evidenced working by bidik's
 #   dc-runtime-smoke run 43789868731 (2026-11-16, success, same pattern). This one does not
-#   depend on an arm64 runner being available.
+#   depend on an arm64 runner being available. It runs on every dispatch and it is red right
+#   now: MenuEntryTest.edgeDragOpensMenu fails under translation.
+# arm64-native.yml is the arm64 half that runs on every push without an emulator.
 # Manual trigger only. No secrets, no signing, contents: read. Artifacts stay
 # on the repo's own run page.
 # Fixture state only (synthetic bot address); no account, network or core run
@@ -27,9 +28,10 @@ concurrency:
 
 jobs:
   smoke:
-    # Native arm64 emulation on GitHub's arm64 Linux image. smoke-translated below is the
-    # route that does not depend on an arm64 runner being available.
-    runs-on: ubuntu-24.04-arm
+    # A Mac, because that is the only accelerated arm64 host GitHub offers. Manual and
+    # non-blocking; arm64-native.yml carries the arm64 half that every push can run.
+    runs-on: macos-14
+    continue-on-error: true
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -46,15 +48,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
-      - name: Enable KVM (hardware acceleration) or stop
-        # No silent TCG run: an emulator without acceleration is not a smoke worth the name,
-        # and its failures would read as app bugs.
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          ls -l /dev/kvm
-          test -w /dev/kvm || { echo 'KVM unavailable to this runner; refusing a silent TCG run' >&2; exit 1; }
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: UI smoke on arm64 emulator
