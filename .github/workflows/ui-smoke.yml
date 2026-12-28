@@ -57,7 +57,19 @@ jobs:
           arch: arm64-v8a
           target: default
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim
-          script: sh tools/ui-smoke.sh
+          # The same instrumented menu test the Linux route runs, on the app as built for arm64
+          # and on a native arm64 emulator. This is the comparison that says whether a menu
+          # failure belongs to the app or to the ARM-to-x86 translation: run 52294987084 failed
+          # MenuEntryTest.edgeDragOpensMenu under translation, and this run says what the same
+          # drag does untranslated. Evidence is pulled whatever the outcome.
+          script: |
+            sh tools/ui-smoke.sh
+            gradle connectedDebugAndroidTest \
+              -Pandroid.testInstrumentationRunnerArguments.class=com.vanipy.jin.MenuEntryTest
+            rc=$?
+            mkdir -p shots/menu-evidence
+            adb pull /sdcard/Android/data/com.vanipy.jin/files/ shots/menu-evidence/ || true
+            exit $rc
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
