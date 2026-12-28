@@ -3,9 +3,15 @@ name: coverage
 # The JVM coverage print: the unit tests, the JaCoCo report, and then the same report file by file,
 # so every push and every pull request shows what the unit tests cover in about two minutes.
 #
-# It does not gate. The gate is coverage-device.yml, over the merged report: a JVM report cannot
-# contain the lines only a device can reach - BotService's worker is the plain case - so a gate on
-# it could never pass and would measure the wrong thing. Issue #13 is the goal these two serve.
+# It does not gate coverage. The coverage gate is coverage-device.yml, over the merged report: a JVM
+# report cannot contain the lines only a device can reach - BotService's worker is the plain case -
+# so a gate on it could never pass and would measure the wrong thing. Issue #13 is the goal these
+# two serve.
+#
+# The site deploy waits on this workflow, not on the coverage gate: a figure below 100 is not a
+# reason to keep the site on its last build (Irvan, 28 December 2026: "okay 1 and make sure we have
+# similar setup for all repod"). The deploy still waits on behaviour that runs - these tests and
+# the page walk in pages.yml itself.
 on:
   push:
     branches: [main]
