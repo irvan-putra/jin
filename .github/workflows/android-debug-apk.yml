@@ -42,6 +42,19 @@ jobs:
       - name: Run JVM unit tests
         run: gradle --no-daemon testDebugUnitTest
 
+      - name: Keep the unit test report
+        # always(): a failing test is the one whose report matters, and an upload
+        # that only runs when everything passed keeps nothing on the run that
+        # needs it. 2026-12-29: a ConvertPanelTest failure in tengok left no XML,
+        # so the assertion's own message was never captured (same shape as
+        # bidik's unit-check).
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: error
+          retention-days: 7
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
