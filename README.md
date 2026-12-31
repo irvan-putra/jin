@@ -106,23 +106,29 @@ against the shipped modules.
 
 ## Roadmap
 
-Ideas and corrections, not built yet.
+Open work, grouped by area. Each line is one issue and the issue holds the detail.
 
-- **Group-chat witness (idea).** An independent bot that watches arriving and sent messages in a DeltaChat group to track false positives and false negatives in delivery, so reliability is measured rather than assumed. Private chats and credentials stay out of the public source. Nothing built. Tracked as issue #1.
-- **Friendlier bot hosting (in progress).** Keep cleaning up onboarding and everyday controls so other people are comfortable running their own DeltaChat bot with jin; the first pass moved diagnostics into the hidden left menu and simplified the main buttons. Done means one person who is not Irvan, given the APK and nothing else, gets from a fresh install to a bot that serves one chat through the four steps in "Using jin" - create the bot account, start the bot, show the invitation QR and join from another device, publish a `.xdc` to that chat - without sending him a question, with every question they would have asked turned into a fix or a line in the guide, and the run written down in the repo. Tracked as issue #2.
-- **Bot display name (correction).** Set the bot's real DeltaChat display name to "jin Irvan's bot", not only a local contact alias. Tracked as issue #3.
-- **Decision model for message routing (idea).** A small typed-decision model (text plus a schema of questions, typed answers with probabilities, no written-out reasoning) could classify incoming DeltaChat messages and pick the bot or route, instead of hand-written rules. Engines: the hosted TypeSafe Jev API, or local open weights in the Bespoke Nimble class. See [Jev and its alternatives](https://vanipy.com/kaji/jev-alternatives/). Nothing built. Tracked as issue #4.
-- **Visible, recoverable downloads (idea).** Download progress (bar, percentage, downloaded/total size, and an honest unknown-total state) for app downloads and list syncing, plus resumable downloads where safely possible, for slow internet. Nothing built. Tracked as issue #6.
-- **Bot-running pill (idea).** The bot already runs as a foreground service with a permanent notification. On Android 16, promote it to a Live Update: the bot's state (serving N chats, or paused) as the status-bar chip, with one Stop action. It shows only while the bot is actually running and clears on a real stop. Below Android 16 it degrades to the normal ongoing notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built. Tracked as issue #7.
-- **A session that outlives the client (idea).** A terminal whose sessions live on a machine you own, survive a disconnect and continue on any device; see the [Rex note](https://vanipy.com/kaji/rex/), sent on 4 Dec 2026 with "Remind me to check this for Jin next week". For jin the property is the point: a restart or a dropped connection should resume the same conversations instead of re-reading history. Tracked as issue #9.
-- **Who answers for what ships (idea).** The [software-factory note](https://vanipy.com/kaji/software-factory/) now carries the Codex Community Meetup livestream of 19 Dec 2026: the human keeps the spec and the review, and the person answers for what ships. jin is built by agents and shipped to other people's phones, so which checks it owns before asking anyone to trust a build is a real question. Tracked as issue #10.
-- **The three questions before the bot answers for its host (idea).** A bot answering on someone else's phone needs all three of [Yoga's three questions](https://vanipy.com/kaji/ai-subset-software-engineering/): which messages it should answer at all, what reliable and controllable mean for a bot with no owner identity, and whether the host is better off. The contact-flow model answers the first only. Tracked as issue #15.
+**Hosting the bot**
 
----
+- [Group-chat witness](https://github.com/irvan-putra/jin/issues/1)
+- [Friendlier bot hosting](https://github.com/irvan-putra/jin/issues/2)
+- [Bot display name](https://github.com/irvan-putra/jin/issues/3)
+- [Visible, recoverable downloads](https://github.com/irvan-putra/jin/issues/6)
+- [Bot-running pill](https://github.com/irvan-putra/jin/issues/7)
+- [Rex: a session that outlives the client, for a bot that restarts](https://github.com/irvan-putra/jin/issues/9)
 
-Built with AI assistance (Instinct and others). Not everything has been reviewed by Irvan.
+**What the bot decides**
 
-- [#8 Android checks: all four coverage measures at 100%, gated so the scope can only grow](https://github.com/irvan-putra/jin/issues/8)
-- [#11 Test the ops store's cloud path against a real libSQL endpoint](https://github.com/irvan-putra/jin/issues/11)
-- [#12 Drive the site in a real browser before it deploys](https://github.com/irvan-putra/jin/issues/12)
-- [#14 Mutation testing: mutmut, the gate and the first measurement](https://github.com/irvan-putra/jin/issues/14)
+- [Decision model for message routing](https://github.com/irvan-putra/jin/issues/4)
+- [Software factory, made concrete: checks jin should own before asking anyone to trust a build](https://github.com/irvan-putra/jin/issues/10)
+
+**Checks**
+
+- [Android checks: all four coverage measures at 100%, gated so the scope can only grow](https://github.com/irvan-putra/jin/issues/8)
+- [Drive the site in a real browser before it deploys](https://github.com/irvan-putra/jin/issues/12)
+- [A JVM coverage gate on every push, from the figure this repo reads today](https://github.com/irvan-putra/jin/issues/13)
+- [Mutation testing: mutmut, the gate and the first measurement](https://github.com/irvan-putra/jin/issues/14)
+
+**Storage**
+
+- [Test the ops store's cloud path against a real libSQL endpoint](https://github.com/irvan-putra/jin/issues/11)
