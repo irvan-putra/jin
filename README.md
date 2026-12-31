@@ -108,7 +108,7 @@ against the shipped modules.
 
 Open work, grouped by area. Each line is one issue and the issue holds the detail.
 
-**Hosting the bot**
+### Hosting the bot
 
 - [Group-chat witness](https://github.com/irvan-putra/jin/issues/1)
 - [Friendlier bot hosting](https://github.com/irvan-putra/jin/issues/2)
@@ -117,18 +117,18 @@ Open work, grouped by area. Each line is one issue and the issue holds the detai
 - [Bot-running pill](https://github.com/irvan-putra/jin/issues/7)
 - [Rex: a session that outlives the client, for a bot that restarts](https://github.com/irvan-putra/jin/issues/9)
 
-**What the bot decides**
+### What the bot decides
 
 - [Decision model for message routing](https://github.com/irvan-putra/jin/issues/4)
 - [Software factory, made concrete: checks jin should own before asking anyone to trust a build](https://github.com/irvan-putra/jin/issues/10)
 
-**Checks**
+### Checks
 
 - [Android checks: all four coverage measures at 100%, gated so the scope can only grow](https://github.com/irvan-putra/jin/issues/8)
 - [Drive the site in a real browser before it deploys](https://github.com/irvan-putra/jin/issues/12)
 - [A JVM coverage gate on every push, from the figure this repo reads today](https://github.com/irvan-putra/jin/issues/13)
 - [Mutation testing: mutmut, the gate and the first measurement](https://github.com/irvan-putra/jin/issues/14)
 
-**Storage**
+### Storage
 
 - [Test the ops store's cloud path against a real libSQL endpoint](https://github.com/irvan-putra/jin/issues/11)
