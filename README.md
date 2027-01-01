@@ -127,7 +127,6 @@ Open work, grouped by area. Each line is one issue and the issue holds the detai
 - [Android checks: all four coverage measures at 100%, gated so the scope can only grow](https://github.com/irvan-putra/jin/issues/8)
 - [Drive the site in a real browser before it deploys](https://github.com/irvan-putra/jin/issues/12)
 - [A JVM coverage gate on every push, from the figure this repo reads today](https://github.com/irvan-putra/jin/issues/13)
-- [Mutation testing: mutmut, the gate and the first measurement](https://github.com/irvan-putra/jin/issues/14)
 
 ### Storage
 
