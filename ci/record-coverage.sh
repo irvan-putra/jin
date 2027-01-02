@@ -2,7 +2,7 @@
 # Record this run's coverage point in coverage-history.json and push it, without losing to a
 # second writer of the same file.
 #
-#     ci/record-coverage.sh python3 tools/coverage_point.py --jacoco path/to/jacocoTestReport.xml
+#     ci/record-coverage.sh python3 "$RUNNER_TEMP/coverage_point.py" --jacoco path/to/jacocoTestReport.xml
 #
 # Two runs can write this one file at the same moment, so one of them usually loses. Retrying on
 # the same commit cannot recover: that commit's parent is the old head, so every later push from
