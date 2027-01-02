@@ -154,4 +154,6 @@ jobs:
         if: always() && github.event_name != 'pull_request'
         run: |
           test -f app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml || { echo "no jacoco report found, so nothing was recorded"; exit 0; }
-          COVERAGE_ROOT="$PWD" sh ci/record-coverage.sh python3 "$RUNNER_TEMP/coverage_point.py" --jacoco app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml --source-path app/src/main/java
+          # --commit: the retry in ci/record-coverage.sh moves HEAD, so the commit this run
+          # measured is passed rather than read from the checkout.
+          COVERAGE_ROOT="$PWD" sh ci/record-coverage.sh python3 "$RUNNER_TEMP/coverage_point.py" --jacoco app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml --source-path app/src/main/java --commit "$GITHUB_SHA"

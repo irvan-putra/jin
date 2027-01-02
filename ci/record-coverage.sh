@@ -16,6 +16,13 @@
 #
 #     COVERAGE_ATTEMPTS=5   how many pushes to try (default 5)
 #     COVERAGE_REMOTE=origin, COVERAGE_BRANCH=main   where the history lives
+#
+# The retry moves HEAD: it resets the branch to the remote's head and re-runs the recorder. The
+# recorder names the commit it was told, defaulting to the checkout, so a caller running through
+# this script must pass the commit it measured explicitly - `--commit "$GITHUB_SHA"` - or a retry
+# will name the remote's head instead of the run's commit. Any workflow that grows a retry of its
+# own takes the same rule: move HEAD between the measurement and the write, and you pass the
+# commit by hand.
 set -eu
 
 [ "$#" -gt 0 ] || {
