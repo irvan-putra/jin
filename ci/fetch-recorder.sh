@@ -11,8 +11,13 @@
 set -eu
 
 ref="${RATCHET_REF:?RATCHET_REF is not set; the pin lives in the workflow that records this repository}"
-out="${RUNNER_TEMP:-/tmp}/coverage_point.py"
-url="https://raw.githubusercontent.com/irvan-putra/patuh/$ref/tools/coverage_point.py"
+dir="${RUNNER_TEMP:-/tmp}"
 
-curl -fsSL --retry 3 --retry-delay 2 "$url" -o "$out"
-echo "recorder $(sha256sum "$out" | cut -c1-12) from patuh $ref"
+# The recorder writes a point and the ratchet judges a run against the floor the history records.
+# Both come from the same commit, because a point's shape and the floor read from it are one
+# contract.
+for file in coverage_point coverage_ratchet; do
+  url="https://raw.githubusercontent.com/irvan-putra/patuh/$ref/tools/$file.py"
+  curl -fsSL --retry 3 --retry-delay 2 "$url" -o "$dir/$file.py"
+  echo "$file $(sha256sum "$dir/$file.py" | cut -c1-12) from patuh $ref"
+done

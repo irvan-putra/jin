@@ -145,6 +145,20 @@ jobs:
         # the page reads. A fetch that fails fails this step rather than skipping the record.
         if: always()
         run: sh ci/fetch-recorder.sh
+      - name: The floor this repository holds
+        # The gate above asks whether the figures are 100. This asks whether they fell below the
+        # best jin has ever recorded, which is the question that catches a measurement changing
+        # shape. It runs before the record step so it judges this run against the floor as it
+        # stood, and it writes a marker the next step reads: a ratchet that was skipped must not
+        # look like a ratchet that passed. The record step below runs regardless of this one.
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          test -f app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml || { echo "no merged report found, so no floor can be judged"; exit 1; }
+          python3 "$RUNNER_TEMP/coverage_ratchet.py" --report app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml --format jacoco --slice coverage-gate --scope coverage-gate --history coverage-history.json --marker "$RUNNER_TEMP/ratchet.ok"
+      - name: The floor was judged
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          test -f "$RUNNER_TEMP/ratchet.ok" || { echo "the ratchet wrote no marker, so no floor was judged"; exit 1; }
       - name: Record this run's coverage in the repository
         # The history lives where the work does: each repository with a gate writes its own
         # point in its own run, and patuh reads those public files. One point per run, keyed on
