@@ -57,6 +57,7 @@ jobs:
           ls -l /dev/kvm
           test -w /dev/kvm || { echo 'KVM unavailable to this job; refusing a silent TCG run' >&2; exit 1; }
       - name: Instrumented run under coverage, then the merged report
+        id: tests
         uses: reactivecircus/android-emulator-runner@9b78b339fcface67c267bcf3f3af3fd5430c6401 # v2.33.0
         env:
           # The classes that exist to measure what a JVM test cannot reach. BotService's worker calls
@@ -165,7 +166,10 @@ jobs:
         # the run id, so a re-run cannot duplicate it. always(): a repository below its gate is
         # the one whose history matters most. Not on pull_request: a PR head is a merge commit
         # in a detached checkout, so there is nothing to push to.
-        if: always() && github.event_name != 'pull_request'
+        # The tests passing is a condition of recording (patuh#76): a run whose unit tests failed
+        # measures what the failure left behind, and a point from it is a figure the ratchet then
+        # holds this repository to. The gate and the floor still run whatever happened.
+        if: always() && github.event_name != 'pull_request' && steps.tests.outcome == 'success'
         run: |
           test -f app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml || { echo "no jacoco report found, so nothing was recorded"; exit 0; }
           # --commit: the retry in ci/record-coverage.sh moves HEAD, so the commit this run
