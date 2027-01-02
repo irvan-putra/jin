@@ -56,6 +56,7 @@ jobs:
           python-version: "3.10"
       # The tests, then the report, then the gate, each judging what it actually found.
       - name: Unit tests under coverage
+        id: tests
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Keep the unit test report
         # always(): a failing test is the one whose report matters, and an upload
@@ -119,7 +120,10 @@ jobs:
         if: always()
         run: sh ci/fetch-recorder.sh
       - name: Record this run's coverage in the repository
-        if: always() && github.event_name != 'pull_request'
+        # The tests passing is a condition of recording (sanggup#38): a run whose unit tests failed
+        # measures what the failure left behind, and a point from it is a figure the ratchet then
+        # holds this repository to. The gate and the floor still run whatever happened.
+        if: always() && github.event_name != 'pull_request' && steps.tests.outcome == 'success'
         run: |
           test -f app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml || { echo "no jacoco report found, so nothing was recorded"; exit 0; }
           mkdir -p coverage-point
